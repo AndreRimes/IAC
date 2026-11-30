@@ -1,0 +1,76 @@
+# OpenBot (https://openbot.run) server. It publishes no port: it only connects out to
+# the account server and AI providers, so there is no Service or Ingress.
+# First sign-in: kubectl -n openbot-namespace exec -it deploy/openbot-deployment -- openbot login
+# Upgrades: bump the tag by hand after backing up /data (upstream warns against
+# unattended image updates and against rolling back to an older tag on the same data).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbot-namespace
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openbot-data-pvc
+  namespace: openbot-namespace
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openbot-deployment
+  namespace: openbot-namespace
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # RWO volume, and the SQLite db must never have two writers
+  selector:
+    matchLabels:
+      app: openbot
+  template:
+    metadata:
+      labels:
+        app: openbot
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          # Installed on the node by ansible/roles/openbot-seccomp. The Electron
+          # sandbox needs user namespaces, which RuntimeDefault refuses.
+          type: Localhost
+          localhostProfile: profiles/openbot.json
+      containers:
+      - name: openbot
+        image: ghcr.io/nightly-labs/openbot:v0.81.3
+        securityContext:
+          allowPrivilegeEscalation: false  # = no-new-privileges
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: shm
+          mountPath: /dev/shm
+        resources:
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+          requests:
+            memory: "1Gi"
+            cpu: "0.25"
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: openbot-data-pvc
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi

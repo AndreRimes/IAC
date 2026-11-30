@@ -4,6 +4,7 @@
     - netplan
     - tailscale
     - kubernetes
+    - openbot-seccomp
     - ingress-nginx
     - cloudflared
     - sealed-secrets
