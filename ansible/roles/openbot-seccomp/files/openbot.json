@@ -870,6 +870,12 @@
     },
     {
       "names": [
+        "chroot"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "names": [
         "clone",
         "unshare"
       ],

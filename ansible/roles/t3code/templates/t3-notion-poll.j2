@@ -1,0 +1,70 @@
+#!/bin/bash
+# Run by t3-notion-poll.timer. Starts the software pipeline for the oldest Cube task in
+# "Pronto p/ pipeline", one task at a time. Only Notion's API is called here: no model
+# runs (and no tokens are spent) unless a task is picked.
+set -euo pipefail
+
+TASKS_DB={{ t3_notion_tasks_db }}
+PROJECT_PAGE={{ t3_notion_project_page }}
+CURRENT_TASK_FILE=$HOME/.local/state/t3-notion-poll/current-task
+
+api() {  # method path [json]
+  curl -sS --fail-with-body -X "$1" "https://api.notion.com/v1/$2" \
+    -H "Authorization: Bearer $NOTION_TOKEN" -H "Notion-Version: 2022-06-28" \
+    -H "Content-Type: application/json" ${3:+--data "$3"}
+}
+# One task at a time: the last task this poller started blocks the next until it reaches
+# Em review, Done or Not started. Paused keeps blocking, because it needs a decision.
+if [ -s "$CURRENT_TASK_FILE" ]; then
+  current_id=$(cat "$CURRENT_TASK_FILE")
+  current_status=$(api GET "pages/$current_id" \
+    | jq -r 'if .archived or .in_trash then "deleted" else .properties.Status.status.name end')
+  case $current_status in
+    "Em review"|Done|"Not started"|"Pronto p/ pipeline"|deleted) rm "$CURRENT_TASK_FILE" ;;
+    *) echo "Task $current_id is still $current_status; waiting."; exit 0 ;;
+  esac
+fi
+
+task=$(api POST "databases/$TASKS_DB/query" '{
+  "page_size": 1,
+  "filter": {"and": [
+    {"property": "Projects", "relation": {"contains": "'"$PROJECT_PAGE"'"}},
+    {"property": "Status", "status": {"equals": "Pronto p/ pipeline"}}
+  ]},
+  "sorts": [{"timestamp": "created_time", "direction": "ascending"}]
+}' | jq -c '.results[0] // empty')
+if [ -z "$task" ]; then
+  exit 0
+fi
+
+page_id=$(jq -r .id <<<"$task")
+page_url=$(jq -r .url <<<"$task")
+title=$(jq -r '[.properties.Name.title[].plain_text] | join("")' <<<"$task")
+title_slug=$(printf '%s' "$title" | iconv -f utf-8 -t ascii//TRANSLIT | tr 'A-Z' 'a-z' \
+  | tr -cs 'a-z0-9' '-' | sed 's/^-*//' | cut -c1-40 | sed 's/-*$//')
+slug="${title_slug:-task}-${page_id:0:6}"
+
+set_status() {
+  api PATCH "pages/$page_id" "$(jq -n --arg s "$1" '{properties: {Status: {status: {name: $s}}}}')" >/dev/null
+}
+comment() {
+  api POST comments "$(jq -n --arg id "$page_id" --arg t "$1" \
+    '{parent: {page_id: $id}, rich_text: [{text: {content: $t}}]}')" >/dev/null
+}
+
+echo "Starting the pipeline for \"$title\" ($page_url) as agent/$slug"
+set_status "In progress"  # claim it first, so a later run cannot pick it again
+
+handover_input=$(printf 'Notion task: %s\nTitle: %s\nRead the full task page with the Notion MCP; its content is the spec.\n' \
+  "$page_url" "$title")
+if ! handover_output=$(/usr/local/bin/t3-handover "$slug" <<<"$handover_input" 2>&1); then
+  echo "$handover_output" >&2
+  set_status "Paused"
+  comment "Pipeline handover failed on the homelab: $(tail -c 1500 <<<"$handover_output")" \
+    || echo "Could not comment on the task; does the integration have Insert comments?" >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$CURRENT_TASK_FILE")"
+echo "$page_id" > "$CURRENT_TASK_FILE"
+echo "Thread started: $handover_output"

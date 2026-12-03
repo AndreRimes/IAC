@@ -1,0 +1,19 @@
+[Unit]
+Description=T3 Code server
+After=network-online.target tailscaled.service
+Wants=network-online.target
+# Starts once the repo is cloned (the clone needs gh auth first).
+ConditionPathIsDirectory={{ t3_repo_dir }}/.git
+
+[Service]
+User={{ t3_user }}
+WorkingDirectory={{ t3_home }}
+Environment=HOME={{ t3_home }}
+ExecStart=/opt/t3/current/t3 --mode web --host 127.0.0.1 --port {{ t3_port }} --no-browser --auto-bootstrap-project-from-cwd {{ t3_repo_dir }}
+Restart=on-failure
+RestartSec=5s
+MemoryMax={{ t3_memory_max }}
+CPUQuota={{ t3_cpu_quota }}
+
+[Install]
+WantedBy=multi-user.target

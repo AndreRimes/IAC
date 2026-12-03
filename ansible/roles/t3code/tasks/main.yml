@@ -1,0 +1,280 @@
+# T3 Code runs on the host (not in k8s) as an unprivileged user: no sudo, no docker
+# group, no kubeconfig. Logins (claude, codex, gemini, gh, Notion MCP OAuth) are
+# done by hand afterwards: sudo -iu t3, then each CLI's login.
+
+- name: Install base packages
+  apt:
+    name: [git, curl, gpg, jq, acl]  # acl: lets Ansible become the unprivileged t3 user
+    state: present
+    update_cache: yes
+
+# The Ubuntu default (128 instances) runs out with kubelet, pods and T3's file watchers
+# on every worktree: "Too many open files" from journalctl and friends.
+- name: Raise inotify limits
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-inotify.conf
+  loop: "{{ {'fs.inotify.max_user_instances': 1024, 'fs.inotify.max_user_watches': 524288} | dict2items }}"
+
+- name: Create t3 user
+  user:
+    name: "{{ t3_user }}"
+    shell: /bin/bash
+    create_home: yes
+
+# --- T3 Code ---------------------------------------------------------------
+
+- name: Create T3 install dir
+  file:
+    path: "/opt/t3/{{ t3_version }}"
+    state: directory
+    mode: '0755'
+
+- name: Download T3 Code
+  get_url:
+    url: "https://github.com/pingdotgg/t3code/releases/download/v{{ t3_version }}/t3-{{ t3_version }}-linux-x64.tar.gz"
+    dest: "/opt/t3/t3-{{ t3_version }}.tar.gz"
+    checksum: "sha256:https://github.com/pingdotgg/t3code/releases/download/v{{ t3_version }}/SHA256SUMS"
+    mode: '0644'
+
+- name: Extract T3 Code
+  unarchive:
+    src: "/opt/t3/t3-{{ t3_version }}.tar.gz"
+    dest: "/opt/t3/{{ t3_version }}"
+    remote_src: yes
+    extra_opts: [--strip-components=1]
+    creates: "/opt/t3/{{ t3_version }}/t3"
+
+- name: Point current at this version
+  file:
+    src: "/opt/t3/{{ t3_version }}"
+    dest: /opt/t3/current
+    state: link
+  notify: Restart t3code
+
+- name: Link t3 into PATH
+  file:
+    src: /opt/t3/current/t3
+    dest: /usr/local/bin/t3
+    state: link
+
+# --- Provider CLIs ---------------------------------------------------------
+
+- name: Add NodeSource apt key
+  shell: |
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key |
+    gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+  args:
+    creates: /usr/share/keyrings/nodesource.gpg
+
+- name: Add NodeSource repository
+  copy:
+    dest: /etc/apt/sources.list.d/nodesource.list
+    content: |
+      deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_{{ t3_node_major }}.x nodistro main
+
+- name: Add GitHub CLI apt key
+  get_url:
+    url: https://cli.github.com/packages/githubcli-archive-keyring.gpg
+    dest: /usr/share/keyrings/githubcli-archive-keyring.gpg
+    mode: '0644'
+
+- name: Add GitHub CLI repository
+  copy:
+    dest: /etc/apt/sources.list.d/github-cli.list
+    content: |
+      deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main
+
+- name: Install Node.js and gh
+  apt:
+    name: [nodejs, gh]
+    state: present
+    update_cache: yes
+
+- name: Install Claude Code, Codex, Gemini CLIs and pnpm
+  community.general.npm:
+    name: "{{ item }}"
+    global: yes
+    state: present
+  loop: "{{ t3_npm_clis }}"
+
+- name: Download Go
+  get_url:
+    url: "https://dl.google.com/go/go{{ t3_go_version }}.linux-amd64.tar.gz"
+    dest: "/opt/go-{{ t3_go_version }}.tar.gz"
+    checksum: "sha256:https://dl.google.com/go/go{{ t3_go_version }}.linux-amd64.tar.gz.sha256"
+    mode: '0644'
+
+- name: Create Go install dir
+  file:
+    path: "/opt/go/{{ t3_go_version }}"
+    state: directory
+    mode: '0755'
+
+- name: Extract Go
+  unarchive:
+    src: "/opt/go-{{ t3_go_version }}.tar.gz"
+    dest: "/opt/go/{{ t3_go_version }}"
+    remote_src: yes
+    creates: "/opt/go/{{ t3_go_version }}/go/bin/go"
+
+- name: Link go and gofmt into PATH
+  file:
+    src: "/opt/go/{{ t3_go_version }}/go/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop: [go, gofmt]
+
+- name: Check Notion MCP in Claude Code
+  command: claude mcp get notion
+  become: yes
+  become_user: "{{ t3_user }}"
+  register: t3_notion_mcp
+  changed_when: false
+  failed_when: false
+
+- name: Add Notion MCP to Claude Code (OAuth login later via /mcp)
+  command: claude mcp add --transport http --scope user notion https://mcp.notion.com/mcp
+  become: yes
+  become_user: "{{ t3_user }}"
+  when: t3_notion_mcp.rc != 0
+
+# --- Agent skills ----------------------------------------------------------
+# Claude reads ~/.claude/skills; Codex and other agents read ~/.agents/skills.
+# Copied (not symlinked) so the CLIs' own skills in those dirs are left alone.
+
+- name: Create skill dirs
+  file:
+    path: "{{ t3_home }}/{{ item }}"
+    state: directory
+    owner: "{{ t3_user }}"
+    group: "{{ t3_user }}"
+    mode: '0755'
+  loop: [.agents, .agents/skills, .claude, .claude/skills]
+
+- name: Install agent skills
+  copy:
+    src: skills/
+    dest: "{{ t3_home }}/{{ item }}/"
+    owner: "{{ t3_user }}"
+    group: "{{ t3_user }}"
+    mode: u=rwX,go=rX
+  loop: [.agents/skills, .claude/skills]
+
+# --- Git and the Cube repo -------------------------------------------------
+
+- name: Set git identity for agent commits
+  community.general.git_config:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    scope: global
+  become: yes
+  become_user: "{{ t3_user }}"
+  loop: "{{ {'user.name': t3_git_user_name, 'user.email': t3_git_user_email} | dict2items }}"
+
+- name: Check gh login
+  command: gh auth status
+  become: yes
+  become_user: "{{ t3_user }}"
+  register: t3_gh_auth
+  changed_when: false
+  failed_when: false
+
+- name: Use gh as git credential helper
+  command: gh auth setup-git
+  become: yes
+  become_user: "{{ t3_user }}"
+  changed_when: false
+  when: t3_gh_auth.rc == 0
+
+- name: Clone Cube
+  git:
+    repo: "{{ t3_repo_url }}"
+    dest: "{{ t3_repo_dir }}"
+    version: "{{ t3_repo_base }}"
+    update: no  # agents work here; never reset it under them
+  become: yes
+  become_user: "{{ t3_user }}"
+  when: t3_gh_auth.rc == 0
+  notify: Restart t3code
+
+- name: Tell how to unblock the clone
+  debug:
+    msg: "gh is not logged in for {{ t3_user }}: run `sudo -iu {{ t3_user }} gh auth login`, then run this playbook again to clone Cube and start T3."
+  when: t3_gh_auth.rc != 0
+
+# --- Service and tailnet access --------------------------------------------
+
+- name: Install t3code systemd unit
+  template:
+    src: t3code.service.j2
+    dest: /etc/systemd/system/t3code.service
+    mode: '0644'
+  notify: Restart t3code
+
+- name: Enable t3code
+  systemd:
+    name: t3code
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+- name: Check Tailscale Serve
+  command: tailscale serve status --json
+  register: t3_ts_serve
+  changed_when: false
+
+# Blocks forever waiting for approval when Serve/HTTPS is not enabled on the tailnet.
+- name: Expose T3 on the tailnet over HTTPS
+  command: timeout 30 tailscale serve --bg --https={{ t3_tailscale_https_port }} http://127.0.0.1:{{ t3_port }}
+  register: t3_ts_serve_set
+  failed_when: false
+  when: ("127.0.0.1:" ~ t3_port) not in t3_ts_serve.stdout
+
+- name: Explain a failed Tailscale Serve
+  fail:
+    msg: >
+      tailscale serve did not finish. Run it by hand on the node to see the approval link:
+      sudo tailscale serve --bg --https={{ t3_tailscale_https_port }} http://127.0.0.1:{{ t3_port }}
+      (if :{{ t3_tailscale_https_port }} clashes with ingress-nginx, set t3_tailscale_https_port: 8443)
+  when: t3_ts_serve_set.rc | default(0) != 0
+
+# --- Notion trigger --------------------------------------------------------
+# A timer polls Notion's API (no model involved) and hands the next ready Cube task
+# to t3-handover, which starts the pipeline thread.
+
+- name: Install handover and Notion poll scripts
+  template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/bin/{{ item }}"
+    mode: '0755'
+  loop: [t3-handover, t3-notion-poll]
+
+- name: Write the Notion token for the poller
+  copy:
+    dest: /etc/t3-notion-poll.env
+    content: "NOTION_TOKEN={{ t3_notion_token }}\n"
+    mode: '0600'  # read by systemd as root before it drops to the t3 user
+  no_log: true
+  when: t3_notion_token | length > 0
+
+- name: Install Notion poll units
+  template:
+    src: "t3-notion-poll.{{ item }}.j2"
+    dest: "/etc/systemd/system/t3-notion-poll.{{ item }}"
+    mode: '0644'
+  loop: [service, timer]
+
+- name: Enable the Notion poll timer
+  systemd:
+    name: t3-notion-poll.timer
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  when: t3_notion_token | length > 0
+
+- name: Tell how to enable the Notion trigger
+  debug:
+    msg: "vault_notion_token is not set: the Notion poll timer stays off. Add it to group_vars/homelab/vault.yml and re-run."
+  when: t3_notion_token | length == 0

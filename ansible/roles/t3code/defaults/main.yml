@@ -1,0 +1,39 @@
+t3_version: "0.1.13"
+t3_user: t3
+t3_home: "/home/{{ t3_user }}"
+t3_port: 3773
+# HTTPS port on the tailnet. If it clashes with ingress-nginx (hostNetwork :443), use 8443.
+t3_tailscale_https_port: 443
+
+# Systemd limits: agents and builds run outside the kubelet's view, so cap them here.
+t3_memory_max: "6G"
+t3_cpu_quota: "300%"
+
+t3_node_major: 22
+t3_npm_clis:
+  - "@anthropic-ai/claude-code"
+  - "@openai/codex"
+  - "@google/gemini-cli"
+  - pnpm  # switches itself to the version in a repo's packageManager field
+
+# Cube's workers/ (go.mod).
+t3_go_version: "1.26.3"
+
+t3_repo_url: "https://github.com/AndreRimes/Cube.git"
+t3_repo_dir: "{{ t3_home }}/repos/Cube"
+t3_repo_base: main
+
+t3_git_user_name: "AndreRimes"
+t3_git_user_email: "AndreRimes@users.noreply.github.com"
+
+# Notion trigger: Cube tasks live in the GTD Database, linked to the Cube project page.
+# Token of a Notion internal integration that the GTD Database is shared with.
+# Empty = timer off.
+t3_notion_token: "{{ vault_notion_token | default('') }}"
+t3_notion_tasks_db: 1f12b96de380817c8cfef93ad6d48e2c
+t3_notion_project_page: 4282b96de38080349894ed210a2e219a
+t3_notion_poll_interval: 15min
+
+# Tech Lead of the pipeline thread (T3 provider instance id and model slug).
+t3_pipeline_provider: claudeAgent
+t3_pipeline_model: claude-opus-5-5

@@ -26,7 +26,7 @@ metadata:
   name: openbot-deployment
   namespace: openbot-namespace
 spec:
-  replicas: 1
+  replicas: 0
   strategy:
     type: Recreate  # RWO volume, and the SQLite db must never have two writers
   selector:

@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the software pipeline for Cube tasks ready in Notion
+After=network-online.target t3code.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ t3_user }}
+Environment=HOME={{ t3_home }}
+EnvironmentFile=/etc/t3-notion-poll.env
+ExecStart=/usr/local/bin/t3-notion-poll

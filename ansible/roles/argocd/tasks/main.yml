@@ -101,6 +101,7 @@
     --namespace {{ argocd_namespace }}
     --version {{ argocd_image_updater_chart_version }}
     -f /etc/argocd/image-updater-values.yaml
+    --force-conflicts
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   register: iu_install

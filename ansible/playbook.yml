@@ -9,3 +9,4 @@
     - cloudflared
     - sealed-secrets
     - argocd
+    - t3code

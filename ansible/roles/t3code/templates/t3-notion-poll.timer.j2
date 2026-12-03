@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Notion for Cube tasks ready for the pipeline
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ t3_notion_poll_interval }}
+
+[Install]
+WantedBy=timers.target

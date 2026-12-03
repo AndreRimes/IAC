@@ -1,0 +1,20 @@
+#!/bin/sh
+# Usage: t3-handover <slug> < task.txt   (run as {{ t3_user }}; t3-notion-poll calls it)
+# task.txt: the Notion page URL and title of the activity.
+# Starts a T3 thread on a new worktree agent/<slug> off origin/{{ t3_repo_base }} that runs
+# the software-pipeline skill on the task; prints the thread's JSON.
+set -eu
+slug=${1:-}
+case $slug in
+  ''|-*|*[!a-z0-9-]*) echo "usage: t3-handover <slug> (a-z, 0-9, -) < task.txt" >&2; exit 64 ;;
+esac
+{% raw %}[ ${#slug} -le 60 ] || { echo "slug longer than 60 chars" >&2; exit 64; }{% endraw %}
+
+git -C {{ t3_repo_dir }} fetch --quiet origin
+{
+  printf 'Run the software-pipeline skill for the Notion task below (task slug: %s).\n\n' "$slug"
+  cat
+} | /usr/local/bin/t3 thread start {{ t3_repo_dir }} - \
+  --provider {{ t3_pipeline_provider }} --model {{ t3_pipeline_model }} --option effort=high \
+  --worktree origin/{{ t3_repo_base }} --branch "agent/$slug" \
+  --title "$slug" --generate-title --json
