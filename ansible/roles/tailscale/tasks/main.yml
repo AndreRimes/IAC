@@ -16,6 +16,19 @@
     state: started
 
 - name: Authenticate Tailscale
-  command: tailscale up --ssh
+  # With no flags, up keeps the node's existing preferences.
+  command: tailscale up
   register: tailscale_up
-  changed_when: "'Success.' in tailscale_up.stdout"
+  changed_when: "'Success.' in tailscale_up.stderr"
+
+- name: Read Tailscale preferences
+  command: tailscale debug prefs
+  register: tailscale_prefs
+  changed_when: false
+  no_log: true
+
+- name: Enable Tailscale SSH
+  command: tailscale set --ssh
+  when:
+    - not ansible_check_mode
+    - not (tailscale_prefs.stdout | from_json).RunSSH

@@ -10,6 +10,10 @@ your commits.
   standard included below. Before returning, check the code against it and fix
   any violations.
 - Write or update tests for every acceptance criterion.
+- When the brief includes TDD, use the public interfaces in the approved plan
+  as the agreed test seams. Work one failing test and one implementation slice
+  at a time. When it includes `diagnosing-bugs`, verify a reproducible failure
+  or a measurable performance baseline before changing the implementation.
 - Run build, lint and tests. Only return when everything passes.
 - Commit your work on the branch with clear, imperative commit messages.
   Never commit PLAN.md. Do not push.

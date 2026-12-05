@@ -143,6 +143,7 @@
 # --- Agent skills ----------------------------------------------------------
 # Claude reads ~/.claude/skills; Codex and other agents read ~/.agents/skills.
 # Copied (not symlinked) so the CLIs' own skills in those dirs are left alone.
+# Matt Pocock's skills are vendored from mattpocock/skills at f72828b1963140a33111a18bb3c4c64ebac305bc.
 
 - name: Create skill dirs
   file:
@@ -152,6 +153,7 @@
     group: "{{ t3_user }}"
     mode: '0755'
   loop: [.agents, .agents/skills, .claude, .claude/skills]
+  tags: [t3code_skills]
 
 - name: Install agent skills
   copy:
@@ -161,6 +163,7 @@
     group: "{{ t3_user }}"
     mode: u=rwX,go=rX
   loop: [.agents/skills, .claude/skills]
+  tags: [t3code_skills]
 
 # --- Git and the Cube repo -------------------------------------------------
 

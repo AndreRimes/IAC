@@ -43,6 +43,7 @@ the content as a comment on the page.
 
 | Checkpoint | Status | Content |
 | --- | --- | --- |
+| Awaiting planning decisions | Paused | Pending questions, recommendations and a link to the T3 thread |
 | PLAN.md ready | Plano em revisão | The full PLAN.md |
 | Plan approved | In progress | Branch name |
 | PR opened | Em review | PR link and the council score table |
@@ -65,16 +66,29 @@ never block the pipeline on Notion.
    install them for every package the task touches (e.g. `pnpm install` where there
    is a pnpm-lock.yaml, `npm ci` where there is a package-lock.json) before building,
    testing or answering questions about the code.
-2. Explore the repository and read AGENTS.md/CLAUDE.md. If a relevant decision
-   needs the user's input, ask all questions at once, with options and your
-   recommendation. Skip this if there are none.
+2. Explore the repository and read AGENTS.md/CLAUDE.md. Resolve factual questions
+   from the Notion spec, code and docs. If only routine choices remain, go straight
+   to step 3. If an open decision could change scope, behavior or acceptance criteria,
+   read the installed `../grilling/SKILL.md` and interview the user in this thread.
+   Ask the decisions whose prerequisites are settled as a short numbered round with
+   a recommendation for each. Set Notion to Paused and post the pending questions
+   and this thread's link from T3 metadata. If T3 exposes no link, give the thread
+   title and branch. Wait for replies in this thread, then ask any follow-up round.
+   Proceed to step 3 once the user's answers settle the material decisions. The
+   approval in step 3 confirms the resulting plan.
 3. Write PLAN.md: goal, Notion task link, decisions, steps with files, acceptance
-   criteria, risks, out of scope. Update Notion (Plano em revisão). Ask the user to
+   criteria, risks, out of scope. Record the user's answers as decisions and
+   identify the public interfaces through which tests will verify the acceptance
+   criteria. Update Notion (Plano em revisão). Ask the user to
    approve it in this thread and WAIT. Only an explicit approval counts. If the user
    asks for changes, revise PLAN.md, update Notion and ask again.
 4. After approval, update Notion (In progress). Delegate the implementation to one
    Dev with the full content of dev.md, readability.md and PLAN.md, plus the
-   worktree path, branch and base branch. Wait for it to finish. If the Dev reports
+   worktree path, branch and base branch. Include the full `../tdd/SKILL.md` for
+   changes with testable behavior and point the Dev to its examples in that directory.
+   For bug fixes and performance regressions, also include `../diagnosing-bugs/SKILL.md`
+   and its installed directory for supporting files. Use this brief for every Dev
+   pass. Wait for it to finish. If the Dev reports
    that the plan is wrong or unfeasible, bring the problem to the user.
 5. Run the council skill to review `git diff <base>...HEAD`, with these overrides:
    - Give delegates PLAN.md, AGENTS.md/CLAUDE.md, the full readability.md, the full
@@ -93,7 +107,7 @@ never block the pipeline on Notion.
    - Reject findings outside PLAN.md scope; list them as follow-ups instead.
 6. Open the pull request:
    - Run build, lint and tests yourself. If anything fails, send it to a new Dev
-     delegate and do not open the PR yet.
+     delegate with the step 4 brief and do not open the PR yet.
    - Check that `git status` is clean, then push: `git push -u origin agent/<task-slug>`.
    - Open a PR from the branch into the base branch with `gh pr create`. Use the
      repository's PR template when it has one.
