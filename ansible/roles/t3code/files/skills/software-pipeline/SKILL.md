@@ -1,6 +1,6 @@
 ---
 name: software-pipeline
-description: Full feature pipeline for a Notion task - plan, human approval, implementation by GPT, council review, pull request, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
+description: Full feature pipeline for a Notion task - plan, human approval, implementation by GPT, council review, manual preview, pull request, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
 ---
 
 # Software pipeline
@@ -46,6 +46,8 @@ the content as a comment on the page.
 | Awaiting planning decisions | Paused | Pending questions, recommendations and a link to the T3 thread |
 | PLAN.md ready | Plano em revisão | The full PLAN.md |
 | Plan approved | In progress | Branch name |
+| Cube preview ready | Paused | Private preview URL, steps to test, and a link to the T3 thread |
+| Preview feedback received | In progress | Changes being applied |
 | PR opened | Em review | PR link and the council score table |
 | PR adjustments started | In progress | The findings being applied |
 | PR adjustments pushed | Em review | What changed and the new council round |
@@ -105,9 +107,14 @@ never block the pipeline on Notion.
    - Max 3 rounds. If delegates are still not satisfied, stop, update Notion
      (Paused) and ask the user.
    - Reject findings outside PLAN.md scope; list them as follow-ups instead.
-6. Open the pull request:
    - Run build, lint and tests yourself. If anything fails, send it to a new Dev
-     delegate with the step 4 brief and do not open the PR yet.
+     delegate with the step 4 brief, review the fix and rerun the checks.
+6. For Cube changes with a user flow to test, follow [cube-preview.md](cube-preview.md)
+   to start a preview. Update Notion (Paused) and wait for explicit approval in
+   the thread before opening the PR. For feedback that changes code, update Notion
+   (In progress), apply it through steps 4 and 5, then refresh the preview and ask
+   for approval again.
+7. Open the pull request:
    - Check that `git status` is clean, then push: `git push -u origin agent/<task-slug>`.
    - Open a PR from the branch into the base branch with `gh pr create`. Use the
      repository's PR template when it has one.
@@ -116,7 +123,7 @@ never block the pipeline on Notion.
    - Update Notion (Em review).
    - Final reply to the user: summary, key decisions, council score table,
      follow-ups, how to test, points of attention and the PR link.
-7. PR adjustments. Run this when the user asks in this thread to apply the PR
+8. PR adjustments. Run this when the user asks in this thread to apply the PR
    comments (e.g. "aplica os comentários da PR"):
    - Update Notion (In progress). Record the current HEAD as `<before>`.
    - Read the comments with `gh pr view <n> --comments` and the inline review

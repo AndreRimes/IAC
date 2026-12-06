@@ -227,6 +227,8 @@
   command: tailscale serve status --json
   register: t3_ts_serve
   changed_when: false
+  check_mode: false
+  tags: [t3code_preview]
 
 # Blocks forever waiting for approval when Serve/HTTPS is not enabled on the tailnet.
 - name: Expose T3 on the tailnet over HTTPS
@@ -242,6 +244,30 @@
       sudo tailscale serve --bg --https={{ t3_tailscale_https_port }} http://127.0.0.1:{{ t3_port }}
       (if :{{ t3_tailscale_https_port }} clashes with ingress-nginx, set t3_tailscale_https_port: 8443)
   when: t3_ts_serve_set.rc | default(0) != 0
+
+- name: Expose the Cube preview on the tailnet over HTTPS
+  vars:
+    preview_config: "{{ t3_ts_serve.stdout | from_json }}"
+    preview_backend: "http://127.0.0.1:{{ t3_cube_preview_port }}"
+    preview_hosts: >-
+      {{ preview_config.Web | default({}) | dict2items
+         | selectattr('key', 'search', ':' ~ t3_cube_preview_https_port ~ '$') | list }}
+    preview_host: "{{ preview_hosts | first | default({}) }}"
+    preview_handler: "{{ (preview_host.value.Handlers | default({})).get('/', {}) }}"
+    preview_funnel: "{{ (preview_config.AllowFunnel | default({})).get(preview_host.key | default(''), false) }}"
+  command: timeout 30 tailscale serve --bg --https={{ t3_cube_preview_https_port }} {{ preview_backend }}
+  when: preview_handler.Proxy | default('') != preview_backend or preview_funnel
+  tags: [t3code_preview]
+
+- name: Install the Cube preview instructions
+  template:
+    src: cube-preview.md.j2
+    dest: "{{ t3_home }}/{{ item }}/software-pipeline/cube-preview.md"
+    owner: "{{ t3_user }}"
+    group: "{{ t3_user }}"
+    mode: '0644'
+  loop: [.agents/skills, .claude/skills]
+  tags: [t3code_preview, t3code_skills]
 
 # --- Notion trigger --------------------------------------------------------
 # A timer polls Notion's API (no model involved) and hands the next ready Cube task

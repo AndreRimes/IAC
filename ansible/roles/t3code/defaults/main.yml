@@ -4,6 +4,8 @@ t3_home: "/home/{{ t3_user }}"
 t3_port: 3773
 # HTTPS port on the tailnet. If it clashes with ingress-nginx (hostNetwork :443), use 8443.
 t3_tailscale_https_port: 443
+t3_cube_preview_port: 4173
+t3_cube_preview_https_port: 9443
 
 # Systemd limits: agents and builds run outside the kubelet's view, so cap them here.
 t3_memory_max: "6G"

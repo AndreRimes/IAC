@@ -1,0 +1,37 @@
+# Cube preview
+
+Read Cube's Markdown instructions for local development from the task worktree.
+Follow them to start its development services and run migrations.
+
+The homelab's Tailscale route serves this port privately over HTTPS. Run
+`tailscale serve status` and use the URL on port `{{ t3_cube_preview_https_port }}`
+as the preview origin. For Cube's documented Compose stack, use a temporary
+override outside Git to publish only the web container's port 3000 on
+`127.0.0.1:{{ t3_cube_preview_port }}`. Replace the web service's host port
+mapping in the override and set Vite's allowed host and Better Auth's base URL:
+
+```yaml
+services:
+  cube:
+    ports: !override
+      - "127.0.0.1:{{ t3_cube_preview_port }}:3000"
+    environment:
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: "<preview hostname without port>"
+      BETTER_AUTH_URL: "<preview origin including https and port>"
+```
+
+Use both Compose files for startup, migrations, inspection, and shutdown.
+If the port is already in use, reuse the listener only after verifying it
+belongs to this task's worktree. Otherwise report the conflict and wait for the
+port to become available.
+
+Before sharing the URL, verify the response via that HTTPS URL and exercise
+the task's main user flow as far as possible. Verify the running process uses
+this task's code. Send the link and short test steps in the T3 thread. If
+startup or access fails, investigate using Cube's instructions and report the
+specific blocker in the thread and Notion.
+
+Keep the preview running while the user tests it. When applying feedback,
+refresh or restart the task's process, check the same HTTPS URL again and ask
+the user to retest. On approval or cancellation, shut down the development
+processes started for this preview so the next task can use the port.
