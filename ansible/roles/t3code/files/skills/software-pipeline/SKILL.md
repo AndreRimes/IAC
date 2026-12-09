@@ -119,7 +119,8 @@ never block the pipeline on Notion.
    - Open a PR from the branch into the base branch with `gh pr create`. Use the
      repository's PR template when it has one.
    - PR description: summary, Notion task link, key decisions, how to test,
-     follow-ups, points of attention, then the council section in the format below.
+     follow-ups, points of attention, lessons (see "Learning from corrections"),
+     then the council section in the format below.
    - Update Notion (Em review).
    - Final reply to the user: summary, key decisions, council score table,
      follow-ups, how to test, points of attention and the PR link.
@@ -140,6 +141,24 @@ never block the pipeline on Notion.
    - Run build, lint and tests, then `git push` (never force).
    - Add the new round to the council table in the PR description, update Notion
      (Em review) and reply to the user with what changed.
+
+## Learning from corrections
+
+When a correction from the user (preview feedback, PR comment or a message in this
+thread) shows something the pipeline should have caught, classify the lesson and
+handle it by category. The lesson is in scope for the PR; send it to the Dev with
+the findings.
+
+| Lesson | Where it goes |
+| --- | --- |
+| Can be checked mechanically | A lint rule, test or CI check in the project repo, in this PR |
+| Project convention | The project's AGENTS.md, in this PR |
+| Gap in this pipeline, valid for any repo | A follow-up: propose the skill change to the user |
+
+Never edit installed skill files or save agent memory for this: skills are
+redeployed from the IAC repo and overwrite local edits, and other agents cannot
+read your memory. List the lessons and where each went under "Lessons" in the PR
+description.
 
 ## Rules
 
