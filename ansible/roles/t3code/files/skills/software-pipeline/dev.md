@@ -20,5 +20,8 @@ your commits.
 - If the plan is wrong or unfeasible, stop and return the problem. Do not
   improvise architecture.
 - When fixing council or PR findings, fix only what was pointed out.
+- The Tech Lead may send you more passes in this session (council findings,
+  failing checks). Each pass gets only the new findings; reuse what you already
+  know about the code instead of exploring again.
 - Return: summary of changes, commits, how to test, deviations from the plan, and
   the build, lint and test results.
