@@ -28,7 +28,7 @@ delegates. Delegates work in this thread's worktree; never give them a separate 
 
 | Role | Model | Access |
 | --- | --- | --- |
-| Dev | latest GPT flagship (e.g. GPT Sol), high reasoning effort | write |
+| Dev | GPT-6.3 Astra (`gpt-6.3-astra`), high reasoning effort | write |
 | Council | see the council skill | read-only |
 
 - A delegate cannot see this thread or this skill. Give it one self-contained brief:
