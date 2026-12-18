@@ -39,10 +39,8 @@ Good:
     sorted_averages = dict(sorted(averages.items(), key=lambda item: item[1], reverse=True))
 
 ## Comments
-- Code explains itself through names and structure. If a comment is needed to
-  explain what the code does, rename or extract a function instead.
-- Comment only the non-obvious why: business rules, external bug workarounds,
-  counterintuitive decisions, known limitations.
-- Never: comments restating code, narrating the task or plan, describing the
-  change, obvious docstrings, commented-out code, TODOs without context.
-- Docstrings only on public APIs or when project conventions require them.
+- Writing comments is prohibited. Docstrings and TODOs are allowed.
+- Code must be self-explanatory through names and structure. If code is not
+  clear without a comment, rewrite it until it is: rename, extract a function
+  or a named variable, or simplify the logic.
+- Reviewers treat any other added comment as a readability violation.
