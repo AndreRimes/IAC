@@ -207,6 +207,10 @@
     msg: "gh is not logged in for {{ t3_user }}: run `sudo -iu {{ t3_user }} gh auth login`, then run this playbook again to clone Cube and start T3."
   when: t3_gh_auth.rc != 0
 
+- name: Install Cube SonarQube checks for all agent CLIs
+  import_tasks: sonar.yml
+  tags: [t3code_sonar, t3code_skills]
+
 # --- Service and tailnet access --------------------------------------------
 
 - name: Install t3code systemd unit

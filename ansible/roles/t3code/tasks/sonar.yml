@@ -1,0 +1,59 @@
+- name: Install scanner prerequisites
+  apt:
+    name: [unzip, python3]
+    state: present
+
+- name: Download SonarScanner CLI with its bundled JRE
+  get_url:
+    url: "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-{{ t3_sonar_scanner }}.zip"
+    dest: "/opt/sonar-scanner-{{ t3_sonar_scanner }}.zip"
+    checksum: "sha256:{{ t3_sonar_scanner_sha256 }}"
+    mode: '0644'
+
+- name: Extract SonarScanner CLI
+  unarchive:
+    src: "/opt/sonar-scanner-{{ t3_sonar_scanner }}.zip"
+    dest: /opt/
+    remote_src: yes
+    creates: "/opt/sonar-scanner-{{ t3_sonar_scanner }}/bin/sonar-scanner"
+
+- name: Link SonarScanner into PATH
+  file:
+    src: "/opt/sonar-scanner-{{ t3_sonar_scanner }}/bin/sonar-scanner"
+    dest: /usr/local/bin/sonar-scanner
+    state: link
+
+- name: Install the agent SonarQube command
+  copy:
+    src: t3-sonar.py
+    dest: /usr/local/bin/t3-sonar
+    mode: '0755'
+
+- name: Install the SonarQube user token when supplied by Vault
+  copy:
+    content: "{{ t3_sonar_token }}\n"
+    dest: "{{ t3_home }}/.t3-sonar-token"
+    owner: "{{ t3_user }}"
+    group: "{{ t3_user }}"
+    mode: '0600'
+  no_log: true
+  when: t3_sonar_token | length > 0
+
+- name: Install the Cube push check
+  copy:
+    src: t3-sonar-pre-push
+    dest: /usr/local/bin/t3-sonar-pre-push
+    mode: '0755'
+
+- name: Check for the agent clone
+  stat:
+    path: "{{ t3_repo_dir }}/.git"
+  register: t3_cube_git
+
+- name: Enable the check for the Cube clone and its linked worktrees
+  file:
+    src: /usr/local/bin/t3-sonar-pre-push
+    dest: "{{ t3_repo_dir }}/.git/hooks/pre-push"
+    state: link
+    force: false
+  when: t3_cube_git.stat.isdir | default(false)

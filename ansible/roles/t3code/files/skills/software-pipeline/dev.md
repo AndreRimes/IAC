@@ -15,6 +15,9 @@ your commits.
   at a time. When it includes `diagnosing-bugs`, verify a reproducible failure
   or a measurable performance baseline before changing the implementation.
 - Run build, lint and tests. Only return when everything passes.
+- On Cube, use `t3-sonar status` and `t3-sonar issues` for main branch context.
+  Fix all new findings from the Tech Lead's PR comparison, including warnings.
+  Keep the quality gate, rules and analysis scope intact.
 - Commit your work on the branch with clear, imperative commit messages.
   Never commit PLAN.md. Do not push.
 - If the plan is wrong or unfeasible, stop and return the problem. Do not
