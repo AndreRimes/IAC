@@ -29,12 +29,32 @@ delegates. Delegates work in this thread's worktree; never give them a separate 
 | Role | Model | Access |
 | --- | --- | --- |
 | Dev | latest GPT flagship (e.g. GPT Sol), high reasoning effort | write |
-| Council | see the council skill | read-only |
+| Council | see the council skill; how many depends on the task size | read-only |
 
 - A delegate cannot see this thread or this skill. Give it one self-contained brief:
   worktree path, branch, base branch and the full text of every file it needs.
 - If a required model is unavailable, stop and tell the user. Never substitute a
   model and never do a delegate's job yourself.
+- One Dev per phase. The Dev that implements the plan also fixes the council
+  findings and the failing checks of that phase: send them to the same delegate
+  so it keeps its context. Start a new Dev only when the current one is stuck
+  (the same finding is still open after two of its passes), or when a new phase
+  starts: preview feedback or PR adjustments.
+
+## Task size
+
+The Tech Lead proposes the size in PLAN.md with a one-sentence reason; the user
+confirms it with the plan approval.
+
+| Size | Reviewers | Max council rounds | Cube preview |
+| --- | --- | --- | --- |
+| Fácil | 1 delegate from a provider other than the Dev's | 1 | only if the UI changes |
+| Médio | 2 delegates from different providers | 2 | when there is a user flow to test |
+| Difícil | the full council (3 providers) | 3 | when there is a user flow to test |
+
+Any change to auth, permissions, persisted data or migrations is Difícil, whatever
+else the task looks like. If the work turns out bigger than the size says, tell the
+user and propose the new size; do not change it silently.
 
 ## Notion updates
 
@@ -69,7 +89,11 @@ never block the pipeline on Notion.
    is a pnpm-lock.yaml, `npm ci` where there is a package-lock.json) before building,
    testing or answering questions about the code.
 2. Explore the repository and read AGENTS.md/CLAUDE.md. Resolve factual questions
-   from the Notion spec, code and docs. If only routine choices remain, go straight
+   from the Notion spec, code and docs. When the task creates new modules or
+   changes a module's interface, read the installed `../codebase-design/SKILL.md`
+   and use its vocabulary for the Arquitetura section. When it introduces or changes
+   domain terms, read `../domain-modeling/SKILL.md` and check the terms against the
+   project's GLOSSARY.md. If only routine choices remain, go straight
    to step 3. If an open decision could change scope, behavior or acceptance criteria,
    read the installed `../grilling/SKILL.md` and interview the user in this thread.
    Ask the decisions whose prerequisites are settled as a short numbered round with
@@ -78,10 +102,12 @@ never block the pipeline on Notion.
    title and branch. Wait for replies in this thread, then ask any follow-up round.
    Proceed to step 3 once the user's answers settle the material decisions. The
    approval in step 3 confirms the resulting plan.
-3. Write PLAN.md: goal, Notion task link, decisions, steps with files, acceptance
-   criteria, risks, out of scope. Record the user's answers as decisions and
-   identify the public interfaces through which tests will verify the acceptance
-   criteria. Update Notion (Plano em revisão). Ask the user to
+3. Write PLAN.md following [plan-template.md](plan-template.md): a short summary
+   for the user (O quê, Features, Decisões, Arquitetura, Estrutura de código,
+   Tamanho, Critérios de aceite), then "Detalhes para o Dev". Record the user's
+   answers as decisions, propose the task size, and identify the public interfaces
+   through which tests will verify the acceptance criteria. Update Notion
+   (Plano em revisão). Ask the user to
    approve it in this thread and WAIT. Only an explicit approval counts. If the user
    asks for changes, revise PLAN.md, update Notion and ask again.
 4. After approval, update Notion (In progress). Delegate the implementation to one
@@ -89,36 +115,37 @@ never block the pipeline on Notion.
    worktree path, branch and base branch. Include the full `../tdd/SKILL.md` for
    changes with testable behavior and point the Dev to its examples in that directory.
    For bug fixes and performance regressions, also include `../diagnosing-bugs/SKILL.md`
-   and its installed directory for supporting files. Use this brief for every Dev
-   pass. Wait for it to finish. If the Dev reports
+   and its installed directory for supporting files. Use this brief whenever you
+   start a new Dev. Wait for it to finish. If the Dev reports
    that the plan is wrong or unfeasible, bring the problem to the user.
 5. Run the council skill to review `git diff <base>...HEAD`, with these overrides:
+   - Use the number of reviewers and the round limit of the task size.
    - Give delegates PLAN.md, AGENTS.md/CLAUDE.md, the full readability.md, the full
      code-review-and-quality skill as the review method, and the diff.
    - Review criteria, in order: correctness against the acceptance criteria,
      project conventions, readability per readability.md.
    - Ask each delegate for two scores out of 10: correctness and readability.
      Readability findings are not optional nitpicks; treat them as real issues.
-   - Do not apply fixes yourself. Send the findings you agree with to a new Dev
-     delegate (same setup as step 4, plus the findings), then start a new council
-     round.
+   - Do not apply fixes yourself. Send the findings you agree with to the same Dev,
+     then start a new council round. Re-reviews get only the delta since the last
+     round, plus the open findings.
    - The review is done when no delegate has an open Critical or Required finding
      that you agree with.
-   - Max 3 rounds. If delegates are still not satisfied, stop, update Notion
-     (Paused) and ask the user.
+   - If the round limit is reached and delegates are still not satisfied, stop,
+     update Notion (Paused) and ask the user.
    - Reject findings outside PLAN.md scope; list them as follow-ups instead.
-   - Run build, lint and tests yourself. If anything fails, send it to a new Dev
-     delegate with the step 4 brief, review the fix and rerun the checks.
-6. For Cube changes with a user flow to test, follow [cube-preview.md](cube-preview.md)
-   to start a preview. Update Notion (Paused) and wait for explicit approval in
-   the thread before opening the PR. For feedback that changes code, update Notion
+   - Run build, lint and tests yourself. If anything fails, send it to the same Dev,
+     review the fix and rerun the checks.
+6. For Cube changes that need a preview for their task size, follow
+   [cube-preview.md](cube-preview.md) to start a preview. Update Notion (Paused)
+   and wait for explicit approval in the thread before opening the PR. For feedback that changes code, update Notion
    (In progress), apply it through steps 4 and 5, then refresh the preview and ask
-   for approval again.
+   for approval again. Preview feedback starts a new Dev phase.
 7. Open the pull request:
    - Check that `git status` is clean, then push: `git push -u origin agent/<task-slug>`.
    - Open a PR from the branch into the base branch with `gh pr create`. Use the
      repository's PR template when it has one.
-   - PR description: summary, Notion task link, key decisions, how to test,
+   - PR description: summary, Notion task link, task size, key decisions, how to test,
      follow-ups, points of attention, lessons (see "Learning from corrections"),
      then the council section in the format below.
    - Update Notion (Em review).
@@ -134,13 +161,19 @@ never block the pipeline on Notion.
      with, list out-of-scope ones as follow-ups, and tell the user which you reject
      and why.
    - Send the findings to a new Dev delegate (same setup as step 4, plus the findings).
+     Use that same Dev for the rest of this step.
    - Run one council round on `git diff <before>..HEAD` only, with the step 5
-     overrides. If it raises Critical or Required findings you agree with, do one
-     more Dev pass; if that is still not enough, stop, update Notion (Paused) and
-     ask the user.
+     overrides and the reviewers of the task size. If it raises Critical or
+     Required findings you agree with, do one more Dev pass; if that is still not
+     enough, stop, update Notion (Paused) and ask the user.
    - Run build, lint and tests, then `git push` (never force).
    - Add the new round to the council table in the PR description, update Notion
      (Em review) and reply to the user with what changed.
+9. Retro. When the user says the PR was merged or asks for a retro, read the
+   installed `../retro/SKILL.md` and run it on this thread. Start from the
+   "Lessons" section of the PR description and the council findings that took
+   more than one round. Present the candidates to the user; changes to skills are
+   follow-ups for the IAC repo, never edits to installed files.
 
 ## Learning from corrections
 
@@ -153,7 +186,7 @@ the findings.
 | --- | --- |
 | Can be checked mechanically | A lint rule, test or CI check in the project repo, in this PR |
 | Project convention | The project's AGENTS.md, in this PR |
-| Gap in this pipeline, valid for any repo | A follow-up: propose the skill change to the user |
+| Gap in this pipeline, valid for any repo | A follow-up: propose the skill change to the user, and bring it to the retro (step 9) |
 
 Never edit installed skill files or save agent memory for this: skills are
 redeployed from the IAC repo and overwrite local edits, and other agents cannot
