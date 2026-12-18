@@ -25,6 +25,11 @@ t3_repo_url: "https://github.com/AndreRimes/Cube.git"
 t3_repo_dir: "{{ t3_home }}/repos/Cube"
 t3_repo_base: main
 
+# Dedicated SonarQube user, separate from Cube's GitHub Actions analysis token.
+t3_sonar_token: "{{ vault_t3_sonar_token | default('') }}"
+t3_sonar_scanner: "8.5.0.16571-linux-x64"
+t3_sonar_scanner_sha256: "62a200079f5ed38682e59ce5fb507f75b7a3c8dd672cfaf647be15a2406422cd"
+
 t3_git_user_name: "AndreRimes"
 t3_git_user_email: "AndreRimes@users.noreply.github.com"
 
