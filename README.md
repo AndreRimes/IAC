@@ -36,7 +36,13 @@ Use the actual PR target. Include fresh test reports for the checked commit with
 Run tests separately to generate coverage. Without reports SonarQube
 can count executable lines as uncovered.
 
-Community Build tracks one branch per project. Each check creates a private
+GitHub Actions scans PRs targeting main directly in Cube using the
+[Community Branch Plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin).
+When upgrading [SonarQube](kubernetes/apps/sonarqube/sonarqube.yaml), match the
+plugin's major and minor versions to the server. Keep the extensions PVC
+unmounted so the bundled plugin stays visible.
+
+Each local `t3-sonar check` creates a private
 project, scans the merge base and HEAD as consecutive versions, then deletes
 the project. The scan uses Cube's committed properties and verifies that the
 server assigned the same quality gate and rule profiles as Cube. Changes to
