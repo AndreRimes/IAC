@@ -42,28 +42,29 @@ When upgrading [SonarQube](kubernetes/apps/sonarqube/sonarqube.yaml), match the
 plugin's major and minor versions to the server. Keep the extensions PVC
 unmounted so the bundled plugin stays visible.
 
-Each local `t3-sonar check` creates a private
-project, scans the merge base and HEAD as consecutive versions, then deletes
-the project. The scan uses Cube's committed properties and verifies that the
-server assigned the same quality gate and rule profiles as Cube. Changes to
-the scanner properties or a mismatch in server settings stop the check.
-If interrupted during cleanup, look for the exact `t3-cube-pr-<uuid>` key
-printed at startup.
+Each local `t3-sonar check` runs one PR analysis of committed HEAD in Cube.
+Use a named source branch. The target must have a SonarQube analysis at the
+fetched revision. The scanner uses a clean clone, with Git history and the
+fetched target ref, and rejects changes to the scanner properties.
 
-Only an OK gate with no new issues, analysis warnings or unreviewed hotspots
-allows a push. The [hook](ansible/roles/t3code/files/t3-sonar-pre-push) checks
-the pushed commit and the locally fetched target against the last successful
+A stable `t3-…` PR key per source and target pair works before the first push
+and keeps local results separate from GitHub's numbered PRs. The CLI prints
+the result URL. Local results are visible to Cube users and follow SonarQube
+PR retention. The plugin attempts GitHub decoration even for local scans.
+An unpublished SHA returns HTTP 422 in the server log after analysis.
+GitHub Actions publishes the numbered PR result after push.
+
+Only an OK PR gate with no unresolved PR issues, analysis warnings or
+unreviewed PR hotspots allows a push. Existing main issues do not block it.
+The [hook](ansible/roles/t3code/files/t3-sonar-pre-push) checks the destination
+branch, pushed commit and locally fetched target against the last successful
 check in that worktree. It covers `agent/*` branches pushed from the managed
 Cube clone. Other clones and GitHub branch protections are unaffected.
 
 ### Provisioning and rotation
 
-- Use a dedicated non-admin SonarQube user with Browse on Cube and Create
-  Projects. The homelab account is `t3-sonar`. The server's `sonar-users` group
-  already grants Create Projects and Execute Analysis.
-- In SonarQube, the `T3 Cube PR checks` permission template matches
-  `^t3-cube-pr-[a-f0-9]{32}$`. Grant the account Browse, Execute Analysis and
-  Administer on these private projects so it can read and delete its runs.
+- The dedicated non-admin `t3-sonar` account needs Browse and Execute Analysis
+  on Cube. It no longer needs permission to create or administer projects.
 - Supply a **user token** as `vault_t3_sonar_token` in encrypted Ansible Vault
   or provision `~t3/.t3-sonar-token` directly as `t3`, mode 0600. An empty
   variable preserves the installed file. Keep the GitHub analysis token separate.

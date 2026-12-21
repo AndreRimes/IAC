@@ -5,8 +5,8 @@ receipt=$(git rev-parse --git-path t3-sonar-pass)
 while read -r local_ref commit remote_ref remote_commit; do
   case "$remote_ref" in refs/heads/agent/*) ;; *) continue ;; esac
   [ "$local_ref" != "(delete)" ] || continue
-  if [ -s "$receipt" ] && read -r checked base_sha base_ref < "$receipt" &&
-     [ "$checked" = "$commit" ] &&
+  if [ -s "$receipt" ] && read -r checked base_sha base_ref source_ref < "$receipt" &&
+     [ "$checked" = "$commit" ] && [ "$source_ref" = "$remote_ref" ] &&
      [ "$(git rev-parse --verify "$base_ref")" = "$base_sha" ]; then
     continue
   fi

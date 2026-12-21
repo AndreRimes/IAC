@@ -1,7 +1,6 @@
 """Offline regression checks for the Cube PR gate and Git pre-push hook."""
 
 import argparse
-from collections import Counter
 from contextlib import chdir, redirect_stdout
 import importlib.util
 import io
@@ -24,73 +23,132 @@ class CubeGate(unittest.TestCase):
         sonar.git("init", "-q", "-b", "main")
         Path("sonar-project.properties").write_text(f"sonar.projectKey={sonar.CUBE}\n")
         sonar.git("add", ".")
+        self.commit("stale local main")
+        sonar.git("switch", "-qc", "agent/test")
         self.commit("base")
         sonar.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.target = sonar.git("rev-parse", "HEAD")
         self.commit("head")
         self.status = "OK"
-        self.issues = ["old"]
-        self.deleted = []
+        self.issues = []
+        self.hotspots = []
+        self.warnings = []
+        self.scans = []
+        self.task_override = {}
         self.enterContext(patch.object(sonar, "api", self.api))
-        self.enterContext(patch.object(sonar, "scan", return_value=("analysis", Counter())))
+        self.enterContext(patch.object(sonar, "token", return_value="test"))
+        self.real_run = subprocess.run
+        self.enterContext(patch.object(subprocess, "run", self.run_scanner))
 
     def commit(self, message):
         sonar.git("-c", "user.name=Test", "-c", "user.email=test@example.com",
                   "commit", "--allow-empty", "-qm", message)
 
+    def run_scanner(self, cmd, **kwargs):
+        if cmd[0] != "sonar-scanner":
+            return self.real_run(cmd, **kwargs)
+        folder = kwargs["cwd"]
+        self.assertEqual(sonar.git("rev-parse", "HEAD", cwd=folder), sonar.git("rev-parse", "HEAD"))
+        for ref in ("main", "origin/main"):
+            self.assertEqual(sonar.git("rev-parse", ref, cwd=folder), self.target)
+        self.assertFalse((folder / "lcov.info").exists())
+        props = dict(arg.removeprefix("-Dsonar.").split("=", 1) for arg in cmd[1:])
+        self.scans.append(props)
+        self.assertEqual(props["projectKey"], sonar.CUBE)
+        self.assertEqual(props["pullrequest.branch"], sonar.git("branch", "--show-current"))
+        self.assertEqual(props["pullrequest.base"], "main")
+        self.assertEqual(props["scm.revision"], sonar.git("rev-parse", "HEAD"))
+        self.assertNotIn("scm.disabled", props)
+        self.pr = props["pullrequest.key"]
+        self.assertTrue(self.pr.startswith("t3-"))
+        (folder / ".scannerwork").mkdir()
+        (folder / ".scannerwork/report-task.txt").write_text("ceTaskId=task\n")
+
     def api(self, endpoint, **params):
         if endpoint == "qualitygates/get_by_project":
-            return {"qualityGate": {"name": "Sonar way"}}
-        if endpoint == "qualityprofiles/search":
-            return {"profiles": [{"language": "ts", "key": "profile"}]}
-        if endpoint == "projects/create":
-            self.project = params["project"]
-            self.assertTrue(self.project.startswith("t3-cube-pr-"))
-            self.assertEqual(params["visibility"], "private")
-            self.baseline = True
-            return {}
-        if endpoint == "projects/delete":
-            self.deleted.append(params["project"])
-            return {}
+            return {"qualityGate": {"name": "Cube"}}
+        if endpoint == "project_analyses/search":
+            self.assertEqual(params, dict(project=sonar.CUBE, branch="main", ps=1))
+            return {"analyses": [{"revision": self.target}]}
+        if endpoint == "ce/task":
+            self.assertEqual(params["id"], "task")
+            return {"task": {"status": "SUCCESS", "analysisId": "analysis", "componentKey": sonar.CUBE,
+                             "pullRequest": self.pr, "warnings": self.warnings,
+                             "warningCount": len(self.warnings), **self.task_override}}
         if endpoint == "qualitygates/project_status":
-            self.assertEqual(params["analysisId"], "analysis")
-            self.baseline = False
-            return {"projectStatus": {"status": self.status, "conditions": [],
-                                      "period": {"parameter": "base"}}}
-        if endpoint == "issues/search":
-            keys = ["old"] if self.baseline else self.issues
-            return {"paging": {"total": len(keys)}, "issues": [
-                {"key": k, "component": self.project + ":file", "severity": "MINOR",
+            self.assertEqual(params, {"analysisId": "analysis"})
+            return {"projectStatus": {"status": self.status, "conditions": []}}
+        if endpoint in ("issues/search", "hotspots/search"):
+            self.assertEqual(params["pullRequest"], self.pr)
+            kind = endpoint.split("/")[0]
+            self.assertEqual(params["components" if kind == "issues" else "project"], sonar.CUBE)
+            keys = self.issues if kind == "issues" else self.hotspots
+            return {"paging": {"total": len(keys)}, kind: [
+                {"key": k, "component": sonar.CUBE + ":file", "severity": "MINOR",
                  "rule": "ts:rule", "message": "warning"} for k in keys]}
-        if endpoint == "hotspots/search":
-            return {"paging": {"total": 0}, "hotspots": []}
         self.fail(endpoint)
 
-    def check(self):
-        return sonar.check(argparse.Namespace(base="origin/main", lcov=None, go_cover=None))
+    def check(self, lcov=None, go_cover=None):
+        return sonar.check(argparse.Namespace(base="origin/main", lcov=lcov, go_cover=go_cover))
 
-    def push_allowed(self):
+    def push_allowed(self, branch="agent/test"):
         commit = sonar.git("rev-parse", "HEAD")
-        line = f"HEAD {commit} refs/heads/agent/test {'0' * 40}\n"
+        line = f"HEAD {commit} refs/heads/{branch} {'0' * 40}\n"
         return subprocess.run(["sh", FILES / "t3-sonar-pre-push"], input=line, text=True,
                               capture_output=True).returncode == 0
 
-    def test_pass_only_covers_checked_commit(self):
+    def test_first_push_scans_only_committed_head_and_passes_reports(self):
         self.assertFalse(self.push_allowed())
-        self.assertEqual(self.check(), 0)
+        lcov, go = Path("lcov.info"), Path("go.cover")
+        lcov.touch()
+        go.touch()
+        self.assertEqual(self.check(lcov, go), 0)
+        self.assertEqual(len(self.scans), 1)
+        self.assertEqual(self.scans[0]["javascript.lcov.reportPaths"], str(lcov.resolve()))
+        self.assertEqual(self.scans[0]["go.coverage.reportPaths"], str(go.resolve()))
         self.assertTrue(self.push_allowed())
+        self.assertFalse(self.push_allowed("agent/other"))
         self.commit("adjustment")
         self.assertFalse(self.push_allowed())
+
+    def test_branch_keys_are_stable_and_isolated(self):
+        self.check()
+        first = self.pr
+        self.commit("adjustment")
+        self.check()
+        self.assertEqual(self.pr, first)
+        sonar.git("switch", "-qc", "agent/other")
+        self.check()
+        self.assertNotEqual(self.pr, first)
 
     def test_base_advance_invalidates_pass(self):
         self.assertEqual(self.check(), 0)
         sonar.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.assertFalse(self.push_allowed())
+        with self.assertRaisesRegex(RuntimeError, "finish analyzing"):
+            self.check()
+        self.assertEqual(len(self.scans), 1)
 
-    def test_replacing_old_issue_with_minor_warning_fails_even_on_green_gate(self):
-        self.issues = ["new"]
-        self.assertEqual(self.check(), 1)
+    def test_changed_scanner_settings_rejected_before_upload(self):
+        Path("sonar-project.properties").write_text("sonar.projectKey=other\n")
+        sonar.git("add", "sonar-project.properties")
+        self.commit("change scope")
+        with self.assertRaisesRegex(RuntimeError, "configuration changed"):
+            self.check()
+        self.assertFalse(self.scans)
         self.assertFalse(self.push_allowed())
-        self.assertEqual(self.deleted, [self.project])
+
+    def test_old_receipt_cannot_authorize_an_agent_push(self):
+        head = sonar.git("rev-parse", "HEAD")
+        Path(".git/t3-sonar-pass").write_text(f"{head} {self.target} refs/remotes/origin/main\n")
+        self.assertFalse(self.push_allowed())
+        self.assertTrue(self.push_allowed("unmanaged"))
+
+    def test_new_issue_hotspot_or_warning_blocks_green_gate(self):
+        for field in ("issues", "hotspots", "warnings"):
+            with self.subTest(field=field), patch.object(self, field, ["new"]):
+                self.assertEqual(self.check(), 1)
+                self.assertFalse(self.push_allowed())
 
     def test_red_or_missing_gate_revokes_previous_pass(self):
         for status in ("ERROR", "NONE"):
@@ -100,15 +158,18 @@ class CubeGate(unittest.TestCase):
             self.assertEqual(self.check(), 1)
             self.assertFalse(self.push_allowed())
 
-    def test_new_analysis_warning_blocks_even_with_no_new_issues(self):
-        results = [("baseline", Counter(["old"])), ("analysis", Counter(["old", "new"]))]
-        with patch.object(sonar, "scan", side_effect=results):
-            self.assertEqual(self.check(), 1)
-        self.assertFalse(self.push_allowed())
+    def test_unverified_analysis_never_passes(self):
+        for override in ({"componentKey": "other"}, {"pullRequest": None}, {"analysisId": ""},
+                         {"pullRequest": "21"}, {"warningCount": 1}, {"status": "FAILED"}):
+            with self.subTest(override=override):
+                self.task_override = override
+                with self.assertRaises(RuntimeError):
+                    self.check()
+                self.assertFalse(self.push_allowed())
 
-    def test_scanner_failure_cleans_up_private_project(self):
+    def test_scanner_failure_revokes_pass(self):
+        self.assertEqual(self.check(), 0)
         with patch.object(sonar, "scan", side_effect=TimeoutError):
             with self.assertRaises(TimeoutError):
                 self.check()
-        self.assertEqual(self.deleted, [self.project])
         self.assertFalse(self.push_allowed())
