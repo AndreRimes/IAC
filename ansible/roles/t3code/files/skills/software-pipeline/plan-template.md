@@ -39,8 +39,13 @@ src/
 ````
 
 Rules:
-- Each part goes to its own Dev, with a clean context. Fácil has 1 part, Médio 1 or 2,
-  Difícil 2 to 4. Split only when each part is big enough to earn a handoff.
+- Fácil and Médio have 1 part, built by one Dev. Difícil may have 2 to 4, each with its own
+  Dev and a clean context, only when each part is big enough to earn the handoff. When in
+  doubt, use 1.
+- Plan for a PR the user can review in one sitting. If the task holds features that work on
+  their own, or would touch more than about 25 files, plan only the first piece and propose
+  the others to the user as separate Notion tasks. Mechanical changes that must land
+  together, such as a rename, may be bigger.
 - Cut parts by behavior, never by role or layer: each part delivers its code and its
   tests, and leaves build, lint and tests passing. Order them by dependency.
 - Every acceptance criterion belongs to exactly one part.

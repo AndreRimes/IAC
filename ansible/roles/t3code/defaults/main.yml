@@ -16,6 +16,7 @@ t3_npm_clis:
   - "@anthropic-ai/claude-code"
   - "@openai/codex"
   - "@google/gemini-cli"
+  - "@playwright/cli"  # playwright-cli, the browser of the pipeline's Tester
   - pnpm  # switches itself to the version in a repo's packageManager field
 
 # Cube's workers/ (go.mod).

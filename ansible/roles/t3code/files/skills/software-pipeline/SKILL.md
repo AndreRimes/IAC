@@ -1,6 +1,6 @@
 ---
 name: software-pipeline
-description: Full feature pipeline for a Notion task - plan, human approval, implementation by GPT, council review, manual preview, pull request, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
+description: Full feature pipeline for a Notion task - plan, human approval, implementation by GPT, browser test, council review, pull request with a preview, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
 ---
 
 # Software pipeline
@@ -23,22 +23,25 @@ At every checkpoint named in [notion.md](notion.md), update the task page as it 
 - Never merge, never push to the base branch, never force-push.
 - Never commit `.pipeline/`.
 - Never do a delegate's job yourself, and never substitute a model. If a required
-  model is unavailable, stop and tell the user.
+  model is unavailable, stop and tell the user. The only exception is in step 5.
 - Before **every** push to Cube, pass the check in [sonar.md](sonar.md).
 
 ## Working files
 
 This thread is long and may be summarized, so the state of the task lives in
-`.pipeline/` at the worktree root. Only the Tech Lead edits it.
+`.pipeline/` at the worktree root. Only the Tech Lead writes there, apart from the
+Tester's screenshots and the output of `t3-check`.
 
 - `SPEC.md`: the objective, decisions, acceptance criteria and size, then the current
   status. Follows [spec-template.md](spec-template.md).
 - `PLAN.md`: the implementation. Follows [plan-template.md](plan-template.md).
 - `brief/`: copies of the skill files the delegates read.
 - `review.diff`: the diff of the current council round.
+- `checks/`: the output of the last `t3-check`.
+- `evidence/`: the Tester's screenshots.
 
-Update the status in SPEC.md at every phase change, Dev pass, council round and pause.
-Read SPEC.md again at the start of every step and whenever the thread resumes, and
+Update the status in SPEC.md at every phase change, Dev or Tester pass, council round and
+pause. Read SPEC.md again at the start of every step and whenever the thread resumes, and
 trust it over your memory of the thread.
 
 When the user changes direction after the approval, or you accept a deviation the Dev
@@ -55,7 +58,8 @@ delegates. They work in this thread's worktree; never give them a separate check
 | Role | Model | Access |
 | --- | --- | --- |
 | Dev | GPT-6.3 Astra (`gpt-6.3-astra`), high reasoning effort | write |
-| Council | see the council skill | read-only |
+| Tester | latest Claude Sonnet | shell and browser; never edits code |
+| Council | latest Claude Opus and latest GPT Sol | read-only |
 
 A delegate cannot see this thread or this skill. Its brief has the worktree path,
 branch, base branch, what to do, and the path of every file it must read in full before
@@ -63,23 +67,24 @@ starting. Copy skill files into `.pipeline/brief/` first, so every path is insid
 worktree. If a delegate cannot read a file, send it that file's text. On Cube, tell
 it that `t3-sonar status` and `t3-sonar issues` show the main branch findings.
 
-Use one Dev per part of PLAN.md, one at a time, because they share the worktree. The Dev
-of a part also fixes its failing checks and council findings, so it keeps its context; a
+Use one Dev for the whole task. Only a Difícil plan with several parts gets one Dev per
+part, one at a time, because they share the worktree. The Dev also fixes the failing
+checks, Tester problems and council findings of its part, so it keeps its context; a
 finding that crosses parts goes to the Dev of the last one. Start another Dev only when
 the current one is stuck (the same finding is still open after two of its passes), or for
-preview feedback and PR adjustments, which get one new Dev each time.
+PR adjustments, which get one new Dev each time.
 
 ## Task size
 
-| Size | Reviewers | Max council rounds | Cube preview |
-| --- | --- | --- | --- |
-| Fácil | 1 delegate from a provider other than the Dev's | 1 | only if the UI changes |
-| Médio | 2 delegates from different providers | 2 | when there is a user flow to test |
-| Difícil | the full council (3 providers) | 3 | when there is a user flow to test |
+| Size | Plan approval | Devs | Reviewers | Max council rounds |
+| --- | --- | --- | --- | --- |
+| Fácil | not needed | 1 | Claude Opus | 1 |
+| Médio | required | 1 | Claude Opus and GPT Sol | 2 |
+| Difícil | required | 1, or one per part (2 to 4) | Claude Opus and GPT Sol | 2 |
 
 Any change to auth, permissions, persisted data or migrations is Difícil. If the work
 turns out bigger than its size says, propose the new size to the user; do not change it
-silently.
+silently. A Fácil task that grows stops until the user approves its plan.
 
 ## Steps
 
@@ -103,10 +108,13 @@ silently.
 ### 2. Plan
 
 Complete SPEC.md, with the user's answers as decisions and a proposed task size, then
-write PLAN.md, split into parts. Show the user SPEC.md without its Status section, plus
-Arquitetura and Estrutura de código from PLAN.md. Ask them to approve both files in this
-thread and WAIT. Only an explicit approval counts. If they ask for changes, revise and
-ask again.
+write PLAN.md. Show the user SPEC.md without its Status section, plus Arquitetura and
+Estrutura de código from PLAN.md.
+
+- **Médio and Difícil:** ask them to approve both files in this thread and WAIT. Only an
+  explicit approval counts. If they ask for changes, revise and ask again.
+- **Fácil:** say that you are starting without waiting, and go on. If the user asks for
+  changes meanwhile, treat them as a change of direction.
 
 ### 3. Implement
 
@@ -115,47 +123,70 @@ Take the parts of PLAN.md in order. For each one:
 1. Start a new Dev. Its brief names the part to build, dev.md, readability.md, SPEC.md and
    PLAN.md, plus the `../diagnosing-bugs/` directory for bug fixes and performance
    regressions.
-2. When it returns, run build, lint and tests, with the output redirected to a file in
-   `.pipeline/`, and read only the failures. Send them to the same Dev.
+2. When it returns, run the checks and send the failures to the same Dev. On Cube the
+   checks are `t3-check`, which prints only what failed. In other repositories, run build,
+   lint, types and tests with the output redirected to a file in `.pipeline/`, and read
+   only the failures.
 3. Once everything passes, record in SPEC.md under "Partes" its commits and what the next
    Dev needs to know. Then start the next part.
 
 Every later Dev gets the same brief. If a Dev reports that the plan is wrong or
 unfeasible, bring the problem to the user.
 
-### 4. Review
+### 4. Test in the browser
 
-- Once every part is done, run the council skill on `git diff <base>...HEAD`, with the
-  reviewers and round limit of the task size. Write the diff to `.pipeline/review.diff`
-  with a shell redirect, without printing it. The brief names that file, SPEC.md, PLAN.md,
-  AGENTS.md/CLAUDE.md, readability.md and the council's review.md.
+Run this step when an acceptance criterion can be seen in the app, whatever the task size.
+Otherwise write the reason under "Teste no navegador" in SPEC.md and go to step 5.
+
+1. Start the app. On Cube, follow [cube-preview.md](cube-preview.md).
+2. Start the Tester. Its brief names tester.md, SPEC.md, the app's origin and the commit
+   under test.
+3. Look at the screenshots yourself: a criterion passes only if its image shows it. Send the
+   problems you agree with to the Dev, rerun the checks, and have the same Tester repeat only
+   what failed. If something still fails after two retests, stop and ask the user.
+4. Record the final table in SPEC.md. The user checks what the Tester could not verify, so
+   list it under points of attention in the PR.
+
+### 5. Review
+
+- Run the council skill on `git diff <base>...HEAD`, with the reviewers and round limit of
+  the task size. Write the diff to `.pipeline/review.diff` with a shell redirect, without
+  printing it. The brief names that file, SPEC.md, PLAN.md, AGENTS.md/CLAUDE.md,
+  readability.md and the council's review.md.
+- If GPT Sol is unavailable or out of quota, continue with Claude Opus alone, write
+  `no score` for it and say so in the PR. If Claude Opus is unavailable, stop and tell the
+  user.
 - Send the findings you agree with to the Dev of that part; do not apply fixes yourself.
   Then rerun the checks and start a new round. Re-reviews get only the delta since the
   last round, plus the open findings and the rejected ones with the reasons.
 - The review is done when no delegate has an open Critical or Required finding that you
   agree with. If the round limit is reached before that, stop and ask the user.
-
-### 5. Preview
-
-For Cube changes that need a preview for their task size, follow
-[cube-preview.md](cube-preview.md) and wait for explicit approval in the thread before
-opening the PR. Send feedback that changes code to one new Dev, run step 4 on the changes,
-refresh the preview and ask for approval again.
+- If the fixes changed something the Tester had checked, have it repeat those criteria, so
+  the screenshots show the code in the PR.
 
 ### 6. Pull request
 
+- For Cube, pass the check in [sonar.md](sonar.md). If its fixes change behavior, go back to
+  step 4 or 5 for what changed.
 - Check that `git status` is clean, then `git push -u origin agent/<task-slug>`.
+- If there are screenshots, run `t3-evidence <task-slug>` and keep the Markdown it prints.
 - Open the PR into the base branch with `gh pr create`, using the repository's template
   when it has one. The description has: summary, Notion task link, task size, key
-  decisions, how to test, follow-ups, points of attention, lessons, and the council
-  section in the format of the council skill.
-- Reply to the user with the summary, key decisions, council score table, follow-ups,
-  how to test, points of attention and the PR link.
+  decisions, preview URL and how to test, the Tester's table with the screenshots,
+  follow-ups, points of attention, lessons, and the council section in the format of the
+  council skill.
+- Leave the preview running, so the user tries the feature while reviewing the PR. The merge
+  is theirs, and it is the only approval left.
+- Reply to the user with the summary, preview URL and short steps to test, key decisions,
+  council score table, follow-ups, points of attention and the PR link.
 
 ## After the PR
 
-- When the user asks to apply the PR comments (e.g. "aplica os comentários da PR"),
-  follow [pr-adjustments.md](pr-adjustments.md).
+- When the user asks to apply the PR comments (e.g. "aplica os comentários da PR") or
+  says in the thread what to change after trying the preview, follow
+  [pr-adjustments.md](pr-adjustments.md).
+- When the user asks for the preview again, start it as in step 4.
+- When the user says the PR was merged, stop this task's preview if it is still running.
 - When the user says the PR was merged or asks for a retro, read `../retro/SKILL.md` and
   run it on this thread. Start from SPEC.md, the lessons in the PR description and the
   council findings that took more than one round.

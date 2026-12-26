@@ -10,25 +10,27 @@ and your commits.
 - Follow the project conventions (AGENTS.md/CLAUDE.md) and the readability
   standard in readability.md. Before returning, check the code against it and fix
   any violations.
-- Other Devs build the other parts. Read "Partes" in SPEC.md for what earlier ones left
-  you, build on their code, and leave later parts to their Devs.
+- When the plan has several parts, other Devs build the other ones. Read "Partes" in
+  SPEC.md for what earlier ones left you, build on their code, and leave later parts to
+  their Devs.
 - Write or update tests for every acceptance criterion of your part, as described
   under Tests below.
 - When the brief includes `diagnosing-bugs`, verify a reproducible failure
   or a measurable performance baseline before changing the implementation.
-- Run build, lint and tests. Only return when everything passes.
+- Run build, lint, types and tests (on Cube, `t3-check` runs them all). Only return when
+  everything passes.
 - On Cube, use `t3-sonar status` and `t3-sonar issues` for main branch context.
   Fix all new findings from the Tech Lead's PR comparison, including warnings.
   Keep the quality gate, rules and analysis scope intact.
 - Commit your work on the branch with clear, imperative commit messages.
-  Never commit or edit anything in `.pipeline/`. Do not push.
+  Never commit `.pipeline/` or edit its files by hand. Do not push.
 - If the plan is wrong or unfeasible, stop and return the problem. Do not
   improvise architecture.
-- When fixing council or PR findings, fix only what was pointed out.
-- The Tech Lead may send you more passes in this session (council findings,
-  failing checks). Each pass gets only the new findings; reuse what you already
-  know about the code instead of exploring again. Read SPEC.md and PLAN.md again
-  when the Tech Lead says they changed.
+- When fixing Tester, council or PR findings, fix only what was pointed out.
+- The Tech Lead may send you more passes in this session (failing checks, Tester
+  problems, council findings). Each pass gets only the new findings; reuse what you
+  already know about the code instead of exploring again. Read SPEC.md and PLAN.md
+  again when the Tech Lead says they changed.
 - Return: summary of changes, commits, how to test, deviations from the plan,
   what the next Dev needs to know, and the build, lint and test results.
 

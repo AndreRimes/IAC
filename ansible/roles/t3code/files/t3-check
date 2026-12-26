@@ -1,0 +1,83 @@
+#!/bin/bash
+# Runs Cube's deterministic checks from the current worktree and prints one line per check.
+# Usage: t3-check                       build, lint, types and tests
+#        t3-check --push origin/<base>  the same, then the mutation and SonarQube gates
+# Full output goes to .pipeline/checks/. Every check runs even if an earlier one fails.
+set -uo pipefail
+
+usage() {
+  echo "usage: t3-check [--push origin/<base>]" >&2
+  exit 64
+}
+
+base=""
+if [ $# -gt 0 ]; then
+  [ $# -eq 2 ] && [ "$1" = "--push" ] || usage
+  case $2 in origin/?*) base=$2 ;; *) usage ;; esac
+fi
+
+root=$(git rev-parse --show-toplevel) || exit 1
+logs=$root/.pipeline/checks
+rm -rf "$logs"
+mkdir -p "$logs"
+failed=0
+
+export DATABASE_URL=${DATABASE_URL:-postgresql://localhost/cube}
+export PATH=$HOME/go/bin:$PATH
+
+run() {  # name folder command...
+  local name=$1 folder=$2 log=$logs/$1.log started=$SECONDS
+  shift 2
+  if (cd "$root/$folder" && "$@") >"$log" 2>&1; then
+    echo "ok    $name ($((SECONDS - started))s)"
+    return 0
+  fi
+  failed=1
+  echo "FAIL  $name ($((SECONDS - started))s), full output in ${log#"$root"/}"
+  tail -n 30 "$log" | sed 's/^/      /'
+  return 1
+}
+
+# Gremlins exits 20 when no changed Go file can be mutated.
+mutate_workers() {
+  gremlins unleash --diff "$1" --threshold-efficacy 80 --threshold-mutant-coverage 80
+  local code=$?
+  [ "$code" -eq 20 ] || return "$code"
+}
+
+finish() {
+  [ "$failed" -eq 0 ] && echo "All checks passed on $(git rev-parse --short HEAD)."
+  exit "$failed"
+}
+
+if [ -n "$base" ]; then
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "The worktree has uncommitted changes: commit them before --push." >&2
+    exit 1
+  fi
+  git fetch --quiet origin || exit 1
+  git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "Unknown base $base." >&2; exit 1; }
+fi
+
+run app-client cube pnpm exec prisma generate
+run app-lint cube pnpm lint
+run app-types cube pnpm exec tsc --noEmit
+run app-build cube pnpm build
+run app-tests cube pnpm test:coverage --coverage.reportsDirectory="$logs/coverage"
+run workers-vet workers go vet ./...
+run workers-build workers go build ./...
+run workers-tests workers go test -coverpkg=./... -coverprofile="$logs/go.cover" ./...
+
+if [ -z "$base" ] || [ "$failed" -ne 0 ]; then
+  finish
+fi
+
+# Branches cut before Cube had a mutation gate have no such script.
+if jq -e '.scripts["test:mutation"]' "$root/cube/package.json" >/dev/null; then
+  merge_base=$(git merge-base "$base" HEAD)
+  run app-mutation cube env MUTATION_BASE="$merge_base" pnpm test:mutation
+  run workers-mutation workers mutate_workers "$merge_base"
+fi
+run sonar . t3-sonar check "$base" --lcov "$logs/coverage/lcov.info" --go-cover "$logs/go.cover" &&
+  tail -n 15 "$logs/sonar.log"
+finish

@@ -22,7 +22,7 @@ Notion: <link da task>
 | <o que precisava ser decidido> | <o que foi escolhido e por quê> | <o que não foi e por quê> |
 
 ## Critérios de aceite
-- [ ] <comportamento verificável, pela interface pública>
+- [ ] <comportamento verificável, pela interface pública; se aparece no app, escrito como o usuário o vê na tela>
 
 ## Fora do escopo
 - <item>
@@ -34,10 +34,10 @@ Notion: <link da task>
 
 ## Status
 
-- Fase: <planejamento | implementação | conselho | preview | PR | ajustes da PR | retro>
+- Fase: <planejamento | implementação | teste no navegador | conselho | PR | ajustes da PR | retro>
 - Próximo passo: <a próxima ação, ou o que falta o usuário decidir>
 - Branch e base: <agent/slug, a partir de base>
-- Aprovação do plano: <pendente | aprovado em data>
+- Aprovação do plano: <pendente | aprovado em data | dispensada, task Fácil>
 - Último commit revisado: <SHA>
 - Início dos ajustes da PR: <SHA, quando houver>
 - PR: <link, quando houver>
@@ -49,6 +49,9 @@ Notion: <link da task>
 
 ### Mudanças depois da aprovação
 - <data>: <o que mudou, quem pediu e por quê>
+
+### Teste no navegador
+<a tabela do Testador, com o commit testado, ou por que não se aplica>
 
 ### Conselho
 | Delegate | Rodada 1 |

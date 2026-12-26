@@ -20,6 +20,20 @@ The [Infrastructure dashboard](https://grafana.andrerimes.com) shows cluster hea
 and namespace CPU, RAM and disk usage. See the [monitoring guide](kubernetes/platform/monitoring/README.md)
 for metric definitions, validation and safe adoption/rollback instructions.
 
+## Cube software pipeline on T3
+
+The agents follow the [software-pipeline skill](ansible/roles/t3code/files/skills/software-pipeline/SKILL.md).
+Two commands do the steps that need no model:
+
+- [`t3-check`](ansible/roles/t3code/files/t3-check) runs build, lint, types and tests.
+  `t3-check --push origin/main` adds the mutation and SonarQube gates.
+- [`t3-evidence`](ansible/roles/t3code/files/t3-evidence) publishes the Tester's screenshots
+  on a `pipeline-evidence/<task>` branch of Cube, which can be deleted after the merge.
+
+The Tester uses `playwright-cli` with Google Chrome. The `t3code_tester` tag installs both,
+and `t3code_skills` updates the skills and commands. Run the offline tests with
+`python3 ansible/roles/t3code/tests/test_pipeline_scripts.py`.
+
 ## Cube PR checks on T3
 
 The homelab agents share the [SonarQube command](ansible/roles/t3code/files/t3-sonar.py).

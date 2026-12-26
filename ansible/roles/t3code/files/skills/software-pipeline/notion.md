@@ -7,13 +7,11 @@ In progress.
 | Checkpoint | Status | Content |
 | --- | --- | --- |
 | Awaiting planning decisions | Paused | Pending questions, recommendations and a link to the T3 thread |
-| SPEC.md and PLAN.md ready or revised | Plano em revisão | SPEC.md without its Status section, then the full PLAN.md |
-| Plan approved | In progress | Branch name |
-| Cube preview ready | Paused | Private preview URL, steps to test, and a link to the T3 thread |
-| Preview feedback received | In progress | Changes being applied |
-| PR opened | Em review | PR link, the council score table and, for Cube, the SonarQube result |
+| SPEC.md and PLAN.md waiting for approval | Plano em revisão | SPEC.md without its Status section, then the full PLAN.md |
+| Plan approved, or Fácil plan posted | In progress | Branch name and, for Fácil, SPEC.md without its Status section |
+| PR opened | Em review | PR link, preview URL with steps to test, the Tester's results, the council score table and, for Cube, the SonarQube result |
 | PR adjustments started | In progress | The findings being applied |
-| PR adjustments pushed | Em review | What changed, the new council round and, for Cube, the SonarQube result |
+| PR adjustments pushed | Em review | What changed, the new test and council results and, for Cube, the SonarQube result |
 | Blocked or stopped | Paused | The reason and what the user must decide |
 
 Take the thread link from T3 metadata. If T3 exposes none, give the thread title and

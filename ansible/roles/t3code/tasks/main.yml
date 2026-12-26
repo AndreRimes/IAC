@@ -98,6 +98,14 @@
     global: yes
     state: present
   loop: "{{ t3_npm_clis }}"
+  tags: [t3code_tester]
+
+# The pipeline's Tester drives Cube with playwright-cli, which looks for Google Chrome by default.
+- name: Install Google Chrome for the pipeline's Tester
+  command: playwright-cli install-browser chrome
+  args:
+    creates: /opt/google/chrome/chrome
+  tags: [t3code_tester]
 
 - name: Download Go
   get_url:
@@ -213,6 +221,14 @@
   debug:
     msg: "gh is not logged in for {{ t3_user }}: run `sudo -iu {{ t3_user }} gh auth login`, then run this playbook again to clone Cube and start T3."
   when: t3_gh_auth.rc != 0
+
+- name: Install the pipeline's check and evidence commands
+  copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    mode: '0755'
+  loop: [t3-check, t3-evidence]
+  tags: [t3code_tester, t3code_skills]
 
 - name: Install Cube SonarQube checks for all agent CLIs
   import_tasks: sonar.yml
