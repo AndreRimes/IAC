@@ -37,6 +37,7 @@ Notion: <link da task>
 - Fase: <planejamento | implementação | teste no navegador | conselho | PR | ajustes da PR | retro>
 - Próximo passo: <a próxima ação, ou o que falta o usuário decidir>
 - Branch e base: <agent/slug, a partir de base>
+- Modelos: <Dev, Testador e revisores em uso, e as trocas com o motivo>
 - Aprovação do plano: <pendente | aprovado em data | dispensada, task Fácil>
 - Último commit revisado: <SHA>
 - Início dos ajustes da PR: <SHA, quando houver>

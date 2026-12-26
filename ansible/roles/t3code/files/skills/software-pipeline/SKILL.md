@@ -1,6 +1,6 @@
 ---
 name: software-pipeline
-description: Full feature pipeline for a Notion task - plan, human approval, implementation by GPT, browser test, council review, pull request with a preview, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
+description: Full feature pipeline for a Notion task - plan, human approval, implementation, browser test, council review, pull request with a preview, and PR adjustments. Use when the user or a handover message asks to run the software pipeline for a feature or fix, or asks to apply the PR comments of a pipeline PR.
 ---
 
 # Software pipeline
@@ -22,8 +22,7 @@ At every checkpoint named in [notion.md](notion.md), update the task page as it 
 
 - Never merge, never push to the base branch, never force-push.
 - Never commit `.pipeline/`.
-- Never do a delegate's job yourself, and never substitute a model. If a required
-  model is unavailable, stop and tell the user. The only exception is in step 5.
+- Never do a delegate's job yourself, whatever model is missing.
 - Before **every** push to Cube, pass the check in [sonar.md](sonar.md).
 
 ## Working files
@@ -55,11 +54,26 @@ needs the user's approval first.
 Use `orchestrator_capabilities` to resolve the models, then `delegate_task` to start
 delegates. They work in this thread's worktree; never give them a separate checkout.
 
-| Role | Model | Access |
-| --- | --- | --- |
-| Dev | GPT-6.3 Astra (`gpt-6.3-astra`), high reasoning effort | write |
-| Tester | latest Claude Sonnet | shell and browser; never edits code |
-| Council | latest Claude Opus and latest GPT Sol | read-only |
+| Role | What it needs | First choice, then next | Access |
+| --- | --- | --- | --- |
+| Dev | the strongest coding model, high reasoning effort | GPT, Claude, Gemini | write |
+| Tester | a fast model that reads images and runs shell commands | Claude, Gemini, GPT | shell and browser; never edits code |
+| First reviewer | a flagship, high reasoning effort, from another provider than the Dev's | Claude, GPT, Gemini | read-only |
+| Second reviewer | a flagship, high reasoning effort, from another provider than the first reviewer's | GPT, Gemini, Claude | read-only |
+
+Choose when each delegate starts, from what `orchestrator_capabilities` lists:
+
+- Take the newest model of the first provider that fits the role. A model the user names, in
+  the task or in this thread, always wins; if that one is unavailable, ask.
+- If a model is unavailable or out of quota, take the next provider without asking. A
+  delegate that fails halfway is replaced the same way; its replacement gets the full brief
+  and what is already done.
+- The first reviewer never shares the Dev's provider. The second may, with a different model
+  from the Dev's when there is one. If nobody fits as second reviewer, go on with the first
+  alone.
+- Stop and ask the user only when no model fits as Dev, Tester or first reviewer.
+- Record the exact model of each role in SPEC.md, and in the PR with any replacement and its
+  reason.
 
 A delegate cannot see this thread or this skill. Its brief has the worktree path,
 branch, base branch, what to do, and the path of every file it must read in full before
@@ -78,9 +92,9 @@ PR adjustments, which get one new Dev each time.
 
 | Size | Plan approval | Devs | Reviewers | Max council rounds |
 | --- | --- | --- | --- | --- |
-| Fácil | not needed | 1 | Claude Opus | 1 |
-| Médio | required | 1 | Claude Opus and GPT Sol | 2 |
-| Difícil | required | 1, or one per part (2 to 4) | Claude Opus and GPT Sol | 2 |
+| Fácil | not needed | 1 | the first | 1 |
+| Médio | required | 1 | both | 2 |
+| Difícil | required | 1, or one per part (2 to 4) | both | 2 |
 
 Any change to auth, permissions, persisted data or migrations is Difícil. If the work
 turns out bigger than its size says, propose the new size to the user; do not change it
@@ -153,9 +167,8 @@ Otherwise write the reason under "Teste no navegador" in SPEC.md and go to step 
   the task size. Write the diff to `.pipeline/review.diff` with a shell redirect, without
   printing it. The brief names that file, SPEC.md, PLAN.md, AGENTS.md/CLAUDE.md,
   readability.md and the council's review.md.
-- If GPT Sol is unavailable or out of quota, continue with Claude Opus alone, write
-  `no score` for it and say so in the PR. If Claude Opus is unavailable, stop and tell the
-  user.
+- Choose the reviewers as in Delegation, which replaces the council's own rules on models. A
+  reviewer replaced between rounds gets the full diff, and its own row in the score table.
 - Send the findings you agree with to the Dev of that part; do not apply fixes yourself.
   Then rerun the checks and start a new round. Re-reviews get only the delta since the
   last round, plus the open findings and the rejected ones with the reasons.
