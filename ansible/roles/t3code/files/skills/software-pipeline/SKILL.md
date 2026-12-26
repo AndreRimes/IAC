@@ -47,9 +47,8 @@ trust it over your memory of the thread.
 When the user changes direction after the approval, or you accept a deviation the Dev
 reports, update SPEC.md, add a line under "Mudanças depois da aprovação", and have the
 Tech Lead update PLAN.md if the implementation changes. Do this before you brief any
-other delegate. A change the user asked for is already
-approved. Any other change to the objective, decisions, acceptance criteria or scope
-needs the user's approval first.
+other delegate. A change the user asked for is already approved. Any other change to the
+objective, decisions, acceptance criteria or scope needs the user's approval first.
 
 ## Delegation
 
@@ -71,10 +70,11 @@ it that `t3-sonar status` and `t3-sonar issues` show the main branch findings.
 Keep one Tech Lead for the whole task: send it questions and plan changes instead of
 starting another.
 
-Use one Dev per phase, so it keeps its context: the Dev that implements the plan also
-fixes the council findings and failing checks. Start a new Dev only when the current one
-is stuck (the same finding is still open after two of its passes), or when a new phase
-starts: preview feedback or PR adjustments.
+Use one Dev per part of PLAN.md, one at a time, because they share the worktree. The Dev
+of a part also fixes its failing checks and council findings, so it keeps its context; a
+finding that crosses parts goes to the Dev of the last one. Start another Dev only when
+the current one is stuck (the same finding is still open after two of its passes), or for
+preview feedback and PR adjustments, which get one new Dev each time.
 
 ## Task size
 
@@ -124,23 +124,28 @@ Tech Lead revise PLAN.md, and ask again.
 
 ### 3. Implement
 
-Delegate to one Dev. Its brief names dev.md, readability.md, SPEC.md and PLAN.md, plus
-the `../diagnosing-bugs/` directory for bug fixes and performance regressions. Every new
-Dev gets this same brief. If the Dev reports that the plan is wrong or unfeasible, send
-the problem to the Tech Lead. Ask the user when the solution changes SPEC.md.
+Take the parts of PLAN.md in order. For each one:
+
+1. Start a new Dev. Its brief names the part to build, dev.md, readability.md, SPEC.md and
+   PLAN.md, plus the `../diagnosing-bugs/` directory for bug fixes and performance
+   regressions.
+2. When it returns, run build, lint and tests, with the output redirected to a file in
+   `.pipeline/`, and read only the failures. Send them to the same Dev.
+3. Once everything passes, record in SPEC.md under "Partes" its commits and what the next
+   Dev needs to know. Then start the next part.
+
+Every later Dev gets the same brief. If a Dev reports that the plan is wrong or
+unfeasible, send the problem to the Tech Lead. Ask the user when the solution changes SPEC.md.
 
 ### 4. Review
 
-- Run build, lint and tests yourself, with the output redirected to a file in
-  `.pipeline/`, and read only the failures. Send any failure to the same Dev, review the fix
-  and rerun the checks.
-- Run the council skill on `git diff <base>...HEAD`, with the reviewers and round limit
-  of the task size. Write the diff to `.pipeline/review.diff` with a shell redirect,
+- Once every part is done, run the council skill on `git diff <base>...HEAD`, with the
+  reviewers and round limit of the task size. Write the diff to `.pipeline/review.diff` with a shell redirect,
   without printing it. The brief names that file, SPEC.md, PLAN.md, AGENTS.md/CLAUDE.md,
   readability.md and the council's review.md.
 - Judge the findings against SPEC.md. When one questions the architecture, ask the Tech
-  Lead. Send the findings you agree with to the same Dev; do not apply fixes yourself. Then
-  rerun the checks and start a new round. Re-reviews get only the delta since the last
+  Lead. Send the findings you agree with to the Dev of that part; do not apply fixes
+  yourself. Then rerun the checks and start a new round. Re-reviews get only the delta since the last
   round, plus the open findings and the rejected ones with the reasons.
 - The review is done when no delegate has an open Critical or Required finding that you
   agree with. If the round limit is reached before that, stop and ask the user.
@@ -149,7 +154,7 @@ the problem to the Tech Lead. Ask the user when the solution changes SPEC.md.
 
 For Cube changes that need a preview for their task size, follow
 [cube-preview.md](cube-preview.md) and wait for explicit approval in the thread before
-opening the PR. Feedback that changes code starts a new Dev phase: repeat steps 3 and 4,
+opening the PR. Send feedback that changes code to one new Dev, run step 4 on the changes,
 refresh the preview and ask for approval again.
 
 ### 6. Pull request

@@ -39,10 +39,14 @@ Notion: <link da task>
 - Branch e base: <agent/slug, a partir de base>
 - Aprovação do plano: <pendente | aprovado em data>
 - Tech Lead: <id do delegate>
-- Dev atual: <id do delegate e passes já feitos>
 - Último commit revisado: <SHA>
 - Início dos ajustes da PR: <SHA, quando houver>
 - PR: <link, quando houver>
+
+### Partes
+| Parte | Dev | Estado | Commits | O que o próximo Dev precisa saber |
+| --- | --- | --- | --- | --- |
+| 1 | <id do delegate e passes já feitos> | <pendente, em andamento ou pronta> | <SHAs> | <interfaces criadas, desvios, cuidados> |
 
 ### Mudanças depois da aprovação
 - <data>: <o que mudou, quem pediu e por quê>
@@ -64,5 +68,5 @@ Rules:
 - Describe behavior the user can see. Files, modules and libraries belong in PLAN.md,
   unless the user asked for a specific one.
 - The Tech Lead proposes the Tamanho after planning.
-- Status holds the current state, not a log: replace old values. Only the changes,
-  council rounds, rejected findings, follow-ups and lessons accumulate.
+- Status holds the current state, not a log: replace old values. Only the parts,
+  changes, council rounds, rejected findings, follow-ups and lessons accumulate.

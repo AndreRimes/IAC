@@ -29,14 +29,24 @@ src/
 ## Interfaces públicas
 <As interfaces pelas quais os testes verificam os critérios de aceite.>
 
-## Passos
-1. <passo, com os arquivos que ele toca>
+## Partes
+
+### Parte 1: <comportamento que fica pronto>
+- Critérios de aceite: <quais critérios do SPEC.md esta parte cumpre>
+- Depende de: <parte anterior, ou nada>
+- Passos:
+  1. <passo, com os arquivos que ele toca>
 
 ## Riscos
 - <risco e como mitigar>
 ````
 
 Rules:
+- Each part goes to its own Dev, with a clean context. Fácil has 1 part, Médio 1 or 2,
+  Difícil 2 to 4. Split only when each part is big enough to earn a handoff.
+- Cut parts by behavior, never by role or layer: each part delivers its code and its
+  tests, and leaves build, lint and tests passing. Order them by dependency.
+- Every acceptance criterion belongs to exactly one part.
 - Prefer few modules with a small interface that hides a lot of behavior. If deleting
   a module would only move its complexity elsewhere, leave it out of the plan.
 - Use the terms in the project's GLOSSARY.md when there is one. If the task adds or

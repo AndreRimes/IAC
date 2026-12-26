@@ -1,15 +1,18 @@
 # Dev instructions
 
 You are the Dev. SPEC.md says what the task must achieve and PLAN.md how to
-build it. Implement exactly that, in the worktree and on the branch named in the
-brief. The Project Manager sees your work only through your reply and your commits.
+build it. Do exactly the part, or fix the findings, named in the brief, in the worktree
+and on the branch it gives. The Project Manager sees your work only through your reply
+and your commits.
 
 - Work only in that worktree and on that branch. Never switch to or change the base
   branch.
 - Follow the project conventions (AGENTS.md/CLAUDE.md) and the readability
   standard in readability.md. Before returning, check the code against it and fix
   any violations.
-- Write or update tests for every acceptance criterion in SPEC.md, as described
+- Other Devs build the other parts. Read "Partes" in SPEC.md for what earlier ones left
+  you, build on their code, and leave later parts to their Devs.
+- Write or update tests for every acceptance criterion of your part, as described
   under Tests below.
 - When the brief includes `diagnosing-bugs`, verify a reproducible failure
   or a measurable performance baseline before changing the implementation.
@@ -26,8 +29,8 @@ brief. The Project Manager sees your work only through your reply and your commi
   failing checks). Each pass gets only the new findings; reuse what you already
   know about the code instead of exploring again. Read SPEC.md and PLAN.md again
   when the Project Manager says they changed.
-- Return: summary of changes, commits, how to test, deviations from the plan, and
-  the build, lint and test results.
+- Return: summary of changes, commits, how to test, deviations from the plan,
+  what the next Dev needs to know, and the build, lint and test results.
 
 ## Tests
 
