@@ -9,10 +9,9 @@ brief. The Tech Lead sees your work only through your reply and your commits.
 - Follow the project conventions (AGENTS.md/CLAUDE.md) and the readability
   standard in readability.md. Before returning, check the code against it and fix
   any violations.
-- Write or update tests for every acceptance criterion in SPEC.md.
-- When the brief includes TDD, use the public interfaces in the approved plan
-  as the agreed test seams. Work one failing test and one implementation slice
-  at a time. When it includes `diagnosing-bugs`, verify a reproducible failure
+- Write or update tests for every acceptance criterion in SPEC.md, as described
+  under Tests below.
+- When the brief includes `diagnosing-bugs`, verify a reproducible failure
   or a measurable performance baseline before changing the implementation.
 - Run build, lint and tests. Only return when everything passes.
 - On Cube, use `t3-sonar status` and `t3-sonar issues` for main branch context.
@@ -29,3 +28,17 @@ brief. The Tech Lead sees your work only through your reply and your commits.
   when the Tech Lead says they changed.
 - Return: summary of changes, commits, how to test, deviations from the plan, and
   the build, lint and test results.
+
+## Tests
+
+Work test-first on every change with testable behavior: write one failing test,
+watch it fail, write only enough code to pass it, repeat. Writing all the tests
+up front tests imagined behavior.
+
+- Test through the public interfaces in PLAN.md, which the user already approved.
+  A test should survive a refactor that keeps the behavior.
+- Mock only real boundaries: network, clock, third-party APIs. Never mock the
+  project's own modules.
+- Take expected values from a literal, a worked example or the spec, never from
+  the same calculation the code does.
+- Name each test after the behavior it verifies.

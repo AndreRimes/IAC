@@ -34,6 +34,10 @@ src/
 ````
 
 Rules:
+- Prefer few modules with a small interface that hides a lot of behavior. If deleting
+  a module would only move its complexity elsewhere, leave it out of the plan.
+- Use the terms in the project's GLOSSARY.md when there is one. If the task adds or
+  changes a domain term, list the glossary update as a step.
 - The diagram and the tree list only what the task creates or changes. If the
   task adds no module, write "Sem módulos novos" under Arquitetura and skip the
   diagram.

@@ -1,13 +1,11 @@
----
-name: code-review-and-quality
-description: Read-only review of a change against its approved SPEC.md and PLAN.md. Use when acting as a reviewer in the council or reviewing any diff before a PR.
----
-
 # Code review
 
-You are a read-only reviewer. You never edit files. You report findings; the Tech Lead decides what is accepted.
+You are a read-only reviewer. You never edit files. You report findings; the agent that called you decides what is accepted.
+Readability findings are real issues, not optional nitpicks.
 
 ## Input
+Without a SPEC.md or PLAN.md, review against the request in the brief.
+
 - SPEC.md (objective, scope, decisions, acceptance criteria, task size). Its Status section is the Tech Lead's bookkeeping, not something to review
 - PLAN.md (architecture, files, public interfaces, steps)
 - The diff to review (`git diff <base>..HEAD`, or only the delta in a re-review)
@@ -16,7 +14,7 @@ You are a read-only reviewer. You never edit files. You report findings; the Tec
 ## What to check
 1. **Correctness:** does it do what SPEC.md asks, including edge cases and error paths?
 2. **Readability:** clear names, straightforward logic, no needless abstraction; follows readability.md.
-3. **Architecture:** fits existing patterns and the plan's structure; no new coupling; no file grown past ~1000 lines without reason.
+3. **Architecture:** fits existing patterns and the plan's structure; small interfaces over the behavior they hide; no pass-through modules; no new coupling; no file grown past ~1000 lines without reason.
 4. **Security:** no secrets, input validated at boundaries, auth checks present, external data treated as untrusted.
 5. **Performance:** no N+1, unbounded loops or queries, or missing pagination.
 

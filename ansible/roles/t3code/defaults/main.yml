@@ -25,6 +25,15 @@ t3_repo_url: "https://github.com/AndreRimes/Cube.git"
 t3_repo_dir: "{{ t3_home }}/repos/Cube"
 t3_repo_base: main
 
+# Skills this role used to install. Deleted from the agents' skill dirs on every run.
+t3_retired_skills:
+  - code-review-and-quality
+  - codebase-design
+  - domain-modeling
+  - improve-codebase-architecture
+  - tdd
+  - writing-for-agents
+
 # Dedicated SonarQube user, separate from Cube's GitHub Actions analysis token.
 t3_sonar_token: "{{ vault_t3_sonar_token | default('') }}"
 t3_sonar_scanner: "8.5.0.16571-linux-x64"
