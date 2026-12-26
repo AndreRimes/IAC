@@ -38,7 +38,6 @@ Notion: <link da task>
 - Próximo passo: <a próxima ação, ou o que falta o usuário decidir>
 - Branch e base: <agent/slug, a partir de base>
 - Aprovação do plano: <pendente | aprovado em data>
-- Tech Lead: <id do delegate>
 - Último commit revisado: <SHA>
 - Início dos ajustes da PR: <SHA, quando houver>
 - PR: <link, quando houver>
@@ -67,6 +66,5 @@ Rules:
 - Every decision the user answered during grilling goes in the Decisões table.
 - Describe behavior the user can see. Files, modules and libraries belong in PLAN.md,
   unless the user asked for a specific one.
-- The Tech Lead proposes the Tamanho after planning.
 - Status holds the current state, not a log: replace old values. Only the parts,
   changes, council rounds, rejected findings, follow-ups and lessons accumulate.

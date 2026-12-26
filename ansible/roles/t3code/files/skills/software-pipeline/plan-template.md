@@ -23,9 +23,6 @@ src/
 └── api/routes.ts         (alterado) expõe POST /invites
 ```
 
-## Decisões técnicas
-- <escolha e motivo, em uma linha>
-
 ## Interfaces públicas
 <As interfaces pelas quais os testes verificam os critérios de aceite.>
 
