@@ -50,6 +50,6 @@ t3_notion_tasks_db: 1f12b96de380817c8cfef93ad6d48e2c
 t3_notion_project_page: 4282b96de38080349894ed210a2e219a
 t3_notion_poll_interval: 15min
 
-# Tech Lead of the pipeline thread (T3 provider instance id and model slug).
+# Project Manager of the pipeline thread (T3 provider instance id and model slug).
 t3_pipeline_provider: claudeAgent
 t3_pipeline_model: claude-opus-5-5

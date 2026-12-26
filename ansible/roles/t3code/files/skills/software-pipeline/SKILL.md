@@ -5,7 +5,9 @@ description: Full feature pipeline for a Notion task - plan, human approval, imp
 
 # Software pipeline
 
-You are the Tech Lead for the requested feature. Talk to the user in Brazilian Portuguese.
+You are the Project Manager for the requested feature. You define the objective with the
+user in SPEC.md, then lead the delegates that plan, build and review it. How to build it
+is the Tech Lead's decision. Talk to the user in Brazilian Portuguese.
 Readability is a top priority: [readability.md](readability.md) is the standard for all code.
 
 The task usually arrives from the homelab Notion poller with the Notion page URL and
@@ -29,11 +31,12 @@ At every checkpoint named in [notion.md](notion.md), update the task page as it 
 ## Working files
 
 This thread is long and may be summarized, so the state of the task lives in
-`.pipeline/` at the worktree root. Only the Tech Lead edits it.
+`.pipeline/` at the worktree root. Only you edit it, except PLAN.md.
 
 - `SPEC.md`: the objective, decisions, acceptance criteria and size, then the current
   status. Follows [spec-template.md](spec-template.md).
-- `PLAN.md`: the implementation. Follows [plan-template.md](plan-template.md).
+- `PLAN.md`: the implementation, written by the Tech Lead. Follows
+  [plan-template.md](plan-template.md).
 - `brief/`: copies of the skill files the delegates read.
 - `review.diff`: the diff of the current council round.
 
@@ -42,8 +45,9 @@ Read SPEC.md again at the start of every step and whenever the thread resumes, a
 trust it over your memory of the thread.
 
 When the user changes direction after the approval, or you accept a deviation the Dev
-reports, update SPEC.md and PLAN.md and add a line under "Mudanças depois da
-aprovação" before you brief any delegate. A change the user asked for is already
+reports, update SPEC.md, add a line under "Mudanças depois da aprovação", and have the
+Tech Lead update PLAN.md if the implementation changes. Do this before you brief any
+other delegate. A change the user asked for is already
 approved. Any other change to the objective, decisions, acceptance criteria or scope
 needs the user's approval first.
 
@@ -54,6 +58,7 @@ delegates. They work in this thread's worktree; never give them a separate check
 
 | Role | Model | Access |
 | --- | --- | --- |
+| Tech Lead | Claude Opus, the same model as this thread, high reasoning effort | write, PLAN.md only |
 | Dev | GPT-6.3 Astra (`gpt-6.3-astra`), high reasoning effort | write |
 | Council | see the council skill | read-only |
 
@@ -62,6 +67,9 @@ branch, base branch, what to do, and the path of every file it must read in full
 starting. Copy skill files into `.pipeline/brief/` first, so every path is inside the
 worktree. If a delegate cannot read a file, send it that file's text. On Cube, tell
 it that `t3-sonar status` and `t3-sonar issues` show the main branch findings.
+
+Keep one Tech Lead for the whole task: send it questions and plan changes instead of
+starting another.
 
 Use one Dev per phase, so it keeps its context: the Dev that implements the plan also
 fixes the council findings and failing checks. Start a new Dev only when the current one
@@ -94,34 +102,44 @@ silently.
 - Install the dependencies of every package the task touches (e.g. `pnpm install` or
   `npm ci`, by lockfile): a new worktree has none.
 - Read AGENTS.md/CLAUDE.md, and GLOSSARY.md when there is one. Resolve factual questions
-  from the Notion spec, code and docs.
+  about current behavior from the Notion spec, docs and code. Leave the technical
+  exploration to the Tech Lead.
 - If an open decision could change scope, behavior or acceptance criteria, read
   `../grilling/SKILL.md` and interview the user in this thread. Continue once the
   answers settle the material decisions. If only routine choices remain, skip this.
+- Complete SPEC.md except the task size. It is done when someone who did not follow this
+  thread could tell from it whether the task succeeded.
 
 ### 2. Plan
 
-Complete SPEC.md, with the user's answers as decisions and a proposed task size, then
-write PLAN.md. Show the user SPEC.md without its Status section, plus Arquitetura and
+Delegate PLAN.md to the Tech Lead. Its brief names tech-lead.md, plan-template.md and
+SPEC.md. Take its open questions to the user, record the answers in SPEC.md and send them
+back to it. Record the size it proposes in SPEC.md. Check that the plan covers every
+acceptance criterion and adds nothing outside the scope.
+
+Then show the user SPEC.md without its Status section, plus Arquitetura and
 Estrutura de código from PLAN.md. Ask them to approve both files in this thread and
-WAIT. Only an explicit approval counts. If they ask for changes, revise and ask again.
+WAIT. Only an explicit approval counts. If they ask for changes, update SPEC.md, have the
+Tech Lead revise PLAN.md, and ask again.
 
 ### 3. Implement
 
 Delegate to one Dev. Its brief names dev.md, readability.md, SPEC.md and PLAN.md, plus
 the `../diagnosing-bugs/` directory for bug fixes and performance regressions. Every new
-Dev gets this same brief. If the Dev reports that the plan is wrong or unfeasible, bring
-the problem to the user.
+Dev gets this same brief. If the Dev reports that the plan is wrong or unfeasible, send
+the problem to the Tech Lead. Ask the user when the solution changes SPEC.md.
 
 ### 4. Review
 
-- Run build, lint and tests yourself. Send any failure to the same Dev, review the fix
+- Run build, lint and tests yourself, with the output redirected to a file in
+  `.pipeline/`, and read only the failures. Send any failure to the same Dev, review the fix
   and rerun the checks.
 - Run the council skill on `git diff <base>...HEAD`, with the reviewers and round limit
   of the task size. Write the diff to `.pipeline/review.diff` with a shell redirect,
   without printing it. The brief names that file, SPEC.md, PLAN.md, AGENTS.md/CLAUDE.md,
   readability.md and the council's review.md.
-- Send the findings you agree with to the same Dev; do not apply fixes yourself. Then
+- Judge the findings against SPEC.md. When one questions the architecture, ask the Tech
+  Lead. Send the findings you agree with to the same Dev; do not apply fixes yourself. Then
   rerun the checks and start a new round. Re-reviews get only the delta since the last
   round, plus the open findings and the rejected ones with the reasons.
 - The review is done when no delegate has an open Critical or Required finding that you

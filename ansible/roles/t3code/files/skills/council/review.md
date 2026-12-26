@@ -6,7 +6,7 @@ Readability findings are real issues, not optional nitpicks.
 ## Input
 Without a SPEC.md or PLAN.md, review against the request in the brief.
 
-- SPEC.md (objective, scope, decisions, acceptance criteria, task size). Its Status section is the Tech Lead's bookkeeping, not something to review
+- SPEC.md (objective, scope, decisions, acceptance criteria, task size). Its Status section is the Project Manager's bookkeeping, not something to review
 - PLAN.md (architecture, files, public interfaces, steps)
 - The diff to review (`git diff <base>..HEAD`, or only the delta in a re-review)
 - Project conventions (AGENTS.md / CLAUDE.md) and readability.md
@@ -28,7 +28,7 @@ Review the tests before the implementation: they show what the author thinks the
 - **Edge cases:** empty, null, limits, duplicates, permission denied, and failure of each external call the change adds.
 - **Readable:** the test name says the behavior ("rejects expired invites"), with one logical assertion per test and no shared mutable state between tests.
 - **Deterministic:** no real time, randomness, sleeps or ordering assumptions without control.
-- **Ran:** the Tech Lead's build, lint and test output is green. If tests were skipped or deleted, that is a Required finding unless SPEC.md or PLAN.md justifies it.
+- **Ran:** the reported build, lint and test output is green. If tests were skipped or deleted, that is a Required finding unless SPEC.md or PLAN.md justifies it.
 
 Missing coverage for an acceptance criterion is **Required**. A test that passes while the feature is broken is **Critical**.
 
