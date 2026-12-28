@@ -10,10 +10,10 @@ Run `tailscale serve status`. The preview origin is its URL on port
 privately over HTTPS.
 
 `~/.local/state/cube-preview` says who has the address, in two lines: the worktree path, then
-`testing` or the PR link. Before starting:
+`testing`, `paused` or the PR link. Before starting:
 
 - **No file, or this worktree:** go on.
-- **Another worktree with a PR link:** the pipeline left that preview up for the review. Stop
+- **Another worktree with a PR link or `paused`:** that task is waiting on the user. Stop
   it with the command under Stop, run from that worktree. Its data is kept, and its user can
   ask that thread for the preview again. Mention this in your next reply.
 - **Another worktree with `testing`:** another task is using it. Wait, and tell the user if
@@ -55,7 +55,8 @@ blocker in the thread and Notion.
 ## Keep it current
 
 Source changes reload by themselves. Restart the services after a dependency change and
-apply new migrations. When the PR is open, replace `testing` in the file with its link and
+apply new migrations. When the task pauses to wait on the user, replace `testing` in the
+file with `paused`, and take the address again before you resume testing. When the PR is open, replace `testing` in the file with its link and
 check the URL once more before you send it.
 
 ## Stop
