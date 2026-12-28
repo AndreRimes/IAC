@@ -306,6 +306,7 @@
     dest: "/usr/local/bin/{{ item }}"
     mode: '0755'
   loop: [t3-handover, t3-notion-poll]
+  tags: [t3code_skills]
 
 - name: Write the Notion token for the poller
   copy:
