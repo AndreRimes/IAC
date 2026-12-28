@@ -1,25 +1,11 @@
 # PLAN.md template
 
-Write PLAN.md in Brazilian Portuguese with exactly these sections. The part above
-"Detalhes para o Dev" is what the user reads to approve the plan: keep it short
-enough to read in a couple of minutes. The part below is for the Dev and the
-reviewers.
+PLAN.md says how to build what SPEC.md describes. Write it in Brazilian Portuguese
+with exactly these sections. Refer to the objective, decisions and acceptance
+criteria in SPEC.md instead of repeating them.
 
 ````markdown
-# <título da task>
-
-Notion: <link da task>
-
-## O quê
-<Uma frase sobre o resultado para o usuário.>
-
-## Features
-- <2 a 5 bullets, cada um uma coisa que o usuário consegue fazer ou ver>
-
-## Decisões
-| Decisão | Escolha | Alternativa descartada |
-| --- | --- | --- |
-| <o que precisava ser decidido> | <o que foi escolhido e por quê> | <o que não foi e por quê> |
+# Plano: <título da task>
 
 ## Arquitetura
 ```mermaid
@@ -37,31 +23,36 @@ src/
 └── api/routes.ts         (alterado) expõe POST /invites
 ```
 
-## Tamanho
-<Fácil | Médio | Difícil>: <uma frase de justificativa>.
-
-## Critérios de aceite
-- [ ] <comportamento verificável, pela interface pública>
-
----
-
-## Detalhes para o Dev
-
-### Interfaces públicas
+## Interfaces públicas
 <As interfaces pelas quais os testes verificam os critérios de aceite.>
 
-### Passos
-1. <passo, com os arquivos que ele toca>
+## Partes
 
-### Riscos
+### Parte 1: <comportamento que fica pronto>
+- Critérios de aceite: <quais critérios do SPEC.md esta parte cumpre>
+- Depende de: <parte anterior, ou nada>
+- Passos:
+  1. <passo, com os arquivos que ele toca>
+
+## Riscos
 - <risco e como mitigar>
-
-### Fora do escopo
-- <item>
 ````
 
 Rules:
-- Every decision the user answered during grilling goes in the Decisões table.
+- Fácil and Médio have 1 part, built by one Dev. Difícil may have 2 to 4, each with its own
+  Dev and a clean context, only when each part is big enough to earn the handoff. When in
+  doubt, use 1.
+- Plan for a PR the user can review in one sitting. If the task holds features that work on
+  their own, or would touch more than about 25 files, plan only the first piece and propose
+  the others to the user as separate Notion tasks. Mechanical changes that must land
+  together, such as a rename, may be bigger.
+- Cut parts by behavior, never by role or layer: each part delivers its code and its
+  tests, and leaves build, lint and tests passing. Order them by dependency.
+- Every acceptance criterion belongs to exactly one part.
+- Prefer few modules with a small interface that hides a lot of behavior. If deleting
+  a module would only move its complexity elsewhere, leave it out of the plan.
+- Use the terms in the project's GLOSSARY.md when there is one. If the task adds or
+  changes a domain term, list the glossary update as a step.
 - The diagram and the tree list only what the task creates or changes. If the
   task adds no module, write "Sem módulos novos" under Arquitetura and skip the
   diagram.

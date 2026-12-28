@@ -96,8 +96,16 @@
   community.general.npm:
     name: "{{ item }}"
     global: yes
-    state: present
+    state: latest  # a new model may need a newer CLI
   loop: "{{ t3_npm_clis }}"
+  tags: [t3code_tester]
+
+# The pipeline's Tester drives Cube with playwright-cli, which looks for Google Chrome by default.
+- name: Install Google Chrome for the pipeline's Tester
+  command: playwright-cli install-browser chrome
+  args:
+    creates: /opt/google/chrome/chrome
+  tags: [t3code_tester]
 
 - name: Download Go
   get_url:
@@ -155,6 +163,13 @@
   loop: [.agents, .agents/skills, .claude, .claude/skills]
   tags: [t3code_skills]
 
+- name: Remove retired agent skills
+  file:
+    path: "{{ t3_home }}/{{ item.0 }}/{{ item.1 }}"
+    state: absent
+  loop: "{{ ['.agents/skills', '.claude/skills'] | product(t3_retired_skills) | list }}"
+  tags: [t3code_skills]
+
 - name: Install agent skills
   copy:
     src: skills/
@@ -206,6 +221,14 @@
   debug:
     msg: "gh is not logged in for {{ t3_user }}: run `sudo -iu {{ t3_user }} gh auth login`, then run this playbook again to clone Cube and start T3."
   when: t3_gh_auth.rc != 0
+
+- name: Install the pipeline's check and evidence commands
+  copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    mode: '0755'
+  loop: [t3-check, t3-evidence]
+  tags: [t3code_tester, t3code_skills]
 
 - name: Install Cube SonarQube checks for all agent CLIs
   import_tasks: sonar.yml
@@ -283,6 +306,7 @@
     dest: "/usr/local/bin/{{ item }}"
     mode: '0755'
   loop: [t3-handover, t3-notion-poll]
+  tags: [t3code_skills]
 
 - name: Write the Notion token for the poller
   copy:

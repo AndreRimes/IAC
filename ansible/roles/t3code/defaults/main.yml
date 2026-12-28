@@ -16,6 +16,7 @@ t3_npm_clis:
   - "@anthropic-ai/claude-code"
   - "@openai/codex"
   - "@google/gemini-cli"
+  - "@playwright/cli"  # playwright-cli, the browser of the pipeline's Tester
   - pnpm  # switches itself to the version in a repo's packageManager field
 
 # Cube's workers/ (go.mod).
@@ -25,6 +26,15 @@ t3_gremlins_version: "0.10.0"
 t3_repo_url: "https://github.com/AndreRimes/Cube.git"
 t3_repo_dir: "{{ t3_home }}/repos/Cube"
 t3_repo_base: main
+
+# Skills this role used to install. Deleted from the agents' skill dirs on every run.
+t3_retired_skills:
+  - code-review-and-quality
+  - codebase-design
+  - domain-modeling
+  - improve-codebase-architecture
+  - tdd
+  - writing-for-agents
 
 # Dedicated SonarQube user, separate from Cube's GitHub Actions analysis token.
 t3_sonar_token: "{{ vault_t3_sonar_token | default('') }}"
@@ -42,6 +52,7 @@ t3_notion_tasks_db: 1f12b96de380817c8cfef93ad6d48e2c
 t3_notion_project_page: 4282b96de38080349894ed210a2e219a
 t3_notion_poll_interval: 15min
 
-# Tech Lead of the pipeline thread (T3 provider instance id and model slug).
+# Tech Lead of the pipeline thread (T3 provider instance id and model slug or alias).
+# T3 resolves the "opus" alias to the newest Opus in its model catalog.
 t3_pipeline_provider: claudeAgent
-t3_pipeline_model: claude-opus-5-5
+t3_pipeline_model: opus

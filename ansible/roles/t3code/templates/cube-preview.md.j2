@@ -1,14 +1,32 @@
 # Cube preview
 
-Read Cube's Markdown instructions for local development from the task worktree.
-Follow them to start its development services and run migrations.
+One running copy of Cube serves both the Tester and, once the PR is open, the user. The
+homelab has a single preview address, so only one task uses it at a time.
 
-The homelab's Tailscale route serves this port privately over HTTPS. Run
-`tailscale serve status` and use the URL on port `{{ t3_cube_preview_https_port }}`
-as the preview origin. For Cube's documented Compose stack, use a temporary
-override outside Git to publish only the web container's port 3000 on
-`127.0.0.1:{{ t3_cube_preview_port }}`. Replace the web service's host port
-mapping in the override and set Vite's allowed host and Better Auth's base URL:
+## Take the address
+
+Run `tailscale serve status`. The preview origin is its URL on port
+`{{ t3_cube_preview_https_port }}`, which serves `127.0.0.1:{{ t3_cube_preview_port }}`
+privately over HTTPS.
+
+`~/.local/state/cube-preview` says who has the address, in two lines: the worktree path, then
+`testing`, `paused` or the PR link. Before starting:
+
+- **No file, or this worktree:** go on.
+- **Another worktree with a PR link or `paused`:** that task is waiting on the user. Stop
+  it with the command under Stop, run from that worktree. Its data is kept, and its user can
+  ask that thread for the preview again. Mention this in your next reply.
+- **Another worktree with `testing`:** another task is using it. Wait, and tell the user if
+  that blocks you.
+- **Port in use and no file:** never stop it. Report the conflict.
+
+Then write this worktree and `testing` to the file.
+
+## Start
+
+Read Cube's instructions for running in the homelab and follow them for the environment
+file, migrations and seed. Write this override to `.pipeline/compose.preview.yaml`. It
+publishes only the web container, so this copy does not compete for Cube's other ports:
 
 ```yaml
 services:
@@ -18,20 +36,34 @@ services:
     environment:
       __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: "<preview hostname without port>"
       BETTER_AUTH_URL: "<preview origin including https and port>"
+  postgres:
+    ports: !reset []
+  nats:
+    ports: !reset []
 ```
 
-Use both Compose files for startup, migrations, inspection, and shutdown.
-If the port is already in use, reuse the listener only after verifying it
-belongs to this task's worktree. Otherwise report the conflict and wait for the
-port to become available.
+Use both files in every command, from the worktree root:
 
-Before sharing the URL, verify the response via that HTTPS URL and exercise
-the task's main user flow as far as possible. Verify the running process uses
-this task's code. Send the link and short test steps in the T3 thread. If
-startup or access fails, investigate using Cube's instructions and report the
-specific blocker in the thread and Notion.
+```bash
+podman compose -f docker-compose.yml -f .pipeline/compose.preview.yaml up -d --build
+```
 
-Keep the preview running while the user tests it. When applying feedback,
-refresh or restart the task's process, check the same HTTPS URL again and ask
-the user to retest. On approval or cancellation, shut down the development
-processes started for this preview so the next task can use the port.
+Verify the response via the HTTPS URL, and that the running containers mount this worktree.
+If startup or access fails, investigate using Cube's instructions and report the specific
+blocker in the thread and Notion.
+
+## Keep it current
+
+Source changes reload by themselves. Restart the services after a dependency change and
+apply new migrations. When the task pauses to wait on the user, replace `testing` in the
+file with `paused`, and take the address again before you resume testing. When the PR is open, replace `testing` in the file with its link and
+check the URL once more before you send it.
+
+## Stop
+
+Stop the preview when the PR is merged or the task is cancelled, then delete the file if it
+still names this worktree. Never stop containers of a worktree the file does not name.
+
+```bash
+podman compose -f docker-compose.yml -f .pipeline/compose.preview.yaml down
+```
