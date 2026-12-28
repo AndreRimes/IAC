@@ -14,13 +14,13 @@ api() {  # method path [json]
     -H "Content-Type: application/json" ${3:+--data "$3"}
 }
 # One task at a time: the last task this poller started blocks the next until it reaches
-# Em review, Done or Not started. Paused keeps blocking, because it needs a decision.
+# Em review, Done, Not started or Paused (a paused task waits on you, not on the queue).
 if [ -s "$CURRENT_TASK_FILE" ]; then
   current_id=$(cat "$CURRENT_TASK_FILE")
   current_status=$(api GET "pages/$current_id" \
     | jq -r 'if .archived or .in_trash then "deleted" else .properties.Status.status.name end')
   case $current_status in
-    "Em review"|Done|"Not started"|"Pronto p/ pipeline"|deleted) rm "$CURRENT_TASK_FILE" ;;
+    "Em review"|Done|"Not started"|Paused|"Pronto p/ pipeline"|deleted) rm "$CURRENT_TASK_FILE" ;;
     *) echo "Task $current_id is still $current_status; waiting."; exit 0 ;;
   esac
 fi
