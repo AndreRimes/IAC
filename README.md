@@ -54,11 +54,17 @@ PR retention. The plugin attempts GitHub decoration even for local scans.
 An unpublished SHA returns HTTP 422 in the server log after analysis.
 GitHub Actions publishes the numbered PR result after push.
 
+`t3-sonar mutation origin/main` runs the mutation gate in the committed,
+clean worktree: Stryker on changed Cube lines and Gremlins on changed worker
+lines, both at 80%, against the merge base. It rejects changes to the mutation
+config and passes without running when the base has no Stryker config.
+
 Only an OK PR gate with no unresolved PR issues, analysis warnings or
-unreviewed PR hotspots allows a push. Existing main issues do not block it.
+unreviewed PR hotspots, plus a passing mutation gate, allows a push. Existing
+main issues do not block it.
 The [hook](ansible/roles/t3code/files/t3-sonar-pre-push) checks the destination
 branch, pushed commit and locally fetched target against the last successful
-check in that worktree. It covers `agent/*` branches pushed from the managed
+run of both checks in that worktree. It covers `agent/*` branches pushed from the managed
 Cube clone. Other clones and GitHub branch protections are unaffected.
 
 ### Provisioning and rotation
@@ -69,7 +75,7 @@ Cube clone. Other clones and GitHub branch protections are unaffected.
   or provision `~t3/.t3-sonar-token` directly as `t3`, mode 0600. An empty
   variable preserves the installed file. Keep the GitHub analysis token separate.
 - Apply the role with `ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --tags t3code_skills --ask-vault-pass`.
-  The narrower `t3code_sonar` tag installs only the CLI, credential and hook.
+  The narrower `t3code_sonar` tag installs only the CLI, Gremlins, credential and hook.
   Verify with `sudo -iu t3 t3-sonar status` and a worktree check before retiring
   a previous credential.
 

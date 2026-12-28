@@ -23,6 +23,20 @@
     dest: /usr/local/bin/sonar-scanner
     state: link
 
+- name: Install Gremlins for the Go mutation gate
+  command: go install github.com/go-gremlins/gremlins/cmd/gremlins@v{{ t3_gremlins_version }}
+  environment:
+    GOBIN: "/opt/gremlins-{{ t3_gremlins_version }}"
+    GOTOOLCHAIN: auto
+  args:
+    creates: "/opt/gremlins-{{ t3_gremlins_version }}/gremlins"
+
+- name: Link Gremlins into PATH
+  file:
+    src: "/opt/gremlins-{{ t3_gremlins_version }}/gremlins"
+    dest: /usr/local/bin/gremlins
+    state: link
+
 - name: Install the agent SonarQube command
   copy:
     src: t3-sonar.py

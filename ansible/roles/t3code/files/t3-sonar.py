@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read Cube findings or compare committed PR code on SonarQube Community Build."""
+"""Read Cube findings, compare committed PR code on SonarQube Community Build, or run the mutation gate."""
 
 import argparse
 from hashlib import sha256
@@ -15,6 +15,9 @@ from urllib.request import Request, urlopen
 
 HOST = "https://sonarqube.andrerimes.com"
 CUBE = "AndreRimes_Cube_e9592eb6-8c18-4e7f-8123-d1acc9c9da4d"
+STRYKER = "cube/stryker.config.mjs"
+MUTATION_SCOPE = [STRYKER, "cube/mutation-testing", "workers/.gremlins.yaml"]
+GREMLINS_NO_ELIGIBLE_FILE = 20
 
 
 def token():
@@ -102,19 +105,31 @@ def scan(folder, head, branch, base, target, pr, coverage):
     raise RuntimeError(f"Timed out waiting for SonarQube task {task_id}")
 
 
-def check(args):
-    receipt = Path(git("rev-parse", "--git-path", "t3-sonar-pass"))
-    receipt.unlink(missing_ok=True)
-    if not args.base.startswith("origin/"):
+def pr_refs(base_arg):
+    if not base_arg.startswith("origin/"):
         raise RuntimeError("Use origin/<PR-base> after git fetch origin")
-    base_ref = f"refs/remotes/{args.base}"
+    base_ref = f"refs/remotes/{base_arg}"
     git("check-ref-format", base_ref)
     target = git("rev-parse", "--verify", base_ref)
     head = git("rev-parse", "HEAD")
     branch = git("branch", "--show-current")
-    base = args.base.removeprefix("origin/")
+    base = base_arg.removeprefix("origin/")
     if not branch or branch == base:
         raise RuntimeError("Check out the PR source branch before scanning")
+    return base_ref, target, head, branch, base
+
+
+def write_receipt(receipt, base_ref, target, head, branch):
+    if (git("rev-parse", "HEAD") != head or git("rev-parse", base_ref) != target
+            or git("branch", "--show-current") != branch):
+        raise RuntimeError("HEAD or PR base changed during analysis. Run the check again.")
+    receipt.write_text(f"{head} {target} {base_ref} refs/heads/{branch}\n")
+
+
+def check(args):
+    receipt = Path(git("rev-parse", "--git-path", "t3-sonar-pass"))
+    receipt.unlink(missing_ok=True)
+    base_ref, target, head, branch, base = pr_refs(args.base)
     merge_base = git("merge-base", target, head)
     coverage = []
     if args.lcov:
@@ -145,10 +160,35 @@ def check(args):
         print(f"Analysis warning: {warning}")
     if status["status"] != "OK" or issues or warnings:
         return 1
-    if (git("rev-parse", "HEAD") != head or git("rev-parse", base_ref) != target
-            or git("branch", "--show-current") != branch):
-        raise RuntimeError("HEAD or PR base changed during analysis. Run the check again.")
-    receipt.write_text(f"{head} {target} {base_ref} refs/heads/{branch}\n")
+    write_receipt(receipt, base_ref, target, head, branch)
+    return 0
+
+
+def mutation(args):
+    receipt = Path(git("rev-parse", "--git-path", "t3-mutation-pass"))
+    receipt.unlink(missing_ok=True)
+    base_ref, target, head, branch, _ = pr_refs(args.base)
+    if git("status", "--porcelain"):
+        raise RuntimeError("Commit every change first. The mutation run tests the worktree in place.")
+    merge_base = git("merge-base", target, head)
+    root = Path(git("rev-parse", "--show-toplevel"))
+    if subprocess.run(["git", "cat-file", "-e", f"{merge_base}:{STRYKER}"],
+                      stderr=subprocess.DEVNULL).returncode:
+        print("The PR base has no mutation gate. Nothing to check.")
+    else:
+        if git("diff", "--name-only", merge_base, head, "--", *MUTATION_SCOPE):
+            raise RuntimeError("Mutation configuration changed. Review the mutation scope separately.")
+        env = dict(os.environ, MUTATION_BASE=merge_base)
+        if subprocess.run(["pnpm", "test:mutation"], cwd=root / "cube", env=env).returncode:
+            return 1
+        gremlins = subprocess.run(["gremlins", "unleash", "--diff", merge_base,
+                                   "--threshold-efficacy", "80", "--threshold-mutant-coverage", "80"],
+                                  cwd=root / "workers", env=env).returncode
+        if gremlins not in (0, GREMLINS_NO_ELIGIBLE_FILE):
+            return 1
+        if git("status", "--porcelain"):
+            raise RuntimeError("The mutation run left changes in the worktree. Restore them and run again.")
+    write_receipt(receipt, base_ref, target, head, branch)
     return 0
 
 
@@ -161,9 +201,13 @@ def main():
     compare.add_argument("base", help="origin/<PR-base>")
     compare.add_argument("--lcov", type=Path, help="fresh Vitest LCOV report for HEAD")
     compare.add_argument("--go-cover", type=Path, help="fresh Go coverage profile for HEAD")
+    mutate = commands.add_parser("mutation", help="run the Stryker and Gremlins gate on committed changes")
+    mutate.add_argument("base", help="origin/<PR-base>")
     args = parser.parse_args()
     if args.command == "check":
         return check(args)
+    if args.command == "mutation":
+        return mutation(args)
     if args.command == "issues":
         for message in sorted(findings().values()):
             print(message)
@@ -178,4 +222,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
-        sys.exit(f"SonarQube check incomplete: {error}")
+        sys.exit(f"Check incomplete: {error}")

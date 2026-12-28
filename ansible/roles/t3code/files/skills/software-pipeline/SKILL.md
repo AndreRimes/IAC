@@ -101,6 +101,23 @@ Before **every** Cube PR push, including small corrections and review fixes:
 3. Record the checked SHA, gate name, result and new finding count in the PR
    description and the Notion update. Rerun after any change to HEAD or the base.
 
+## Cube mutation gate
+
+Before **every** Cube PR push, after the SonarQube check passes for the same HEAD:
+
+1. Install dependencies (`pnpm install` in `cube/`) and commit every change.
+   From the worktree root, run `t3-sonar mutation origin/<base>` with the
+   actual PR target. It runs Stryker on the changed Cube lines (80% mutation
+   score) and Gremlins on the changed worker lines (80% efficacy and mutant
+   coverage). A base without `cube/stryker.config.mjs` has no gate yet.
+2. Require exit 0. Send surviving mutants and the report
+   (`cube/reports/mutation/mutation.html`) to the Dev, who must add tests that kill
+   them. Never weaken thresholds, scope or exclusions: the command rejects changes
+   to the mutation config. If the run fails for any other reason, pause and report
+   the blocker. The pre-push hook requires both passes for the pushed commit.
+3. Record the checked SHA and the result in the PR description and the Notion
+   update. Rerun after any change to HEAD or the base.
+
 ## Steps
 
 1. Check the branch with `git branch --show-current`. The handover starts this thread
@@ -167,7 +184,7 @@ Before **every** Cube PR push, including small corrections and review fixes:
    (In progress), apply it through steps 4 and 5, then refresh the preview and ask
    for approval again. Preview feedback starts a new Dev phase.
 7. Open the pull request:
-   - Pass the Cube SonarQube check above for Cube PRs.
+   - Pass the Cube SonarQube check and the Cube mutation gate above for Cube PRs.
    - Check that `git status` is clean, then push: `git push -u origin agent/<task-slug>`.
    - Open a PR from the branch into the base branch with `gh pr create`. Use the
      repository's PR template when it has one.
@@ -192,8 +209,8 @@ Before **every** Cube PR push, including small corrections and review fixes:
      overrides and the reviewers of the task size. If it raises Critical or
      Required findings you agree with, do one more Dev pass; if that is still not
      enough, stop, update Notion (Paused) and ask the user.
-   - Run build, lint and tests. For Cube, pass the SonarQube check again before
-     `git push` (never force).
+   - Run build, lint and tests. For Cube, pass the SonarQube check and the
+     mutation gate again before `git push` (never force).
    - Add the new round to the council table in the PR description, update Notion
      (Em review) and reply to the user with what changed.
 9. Retro. When the user says the PR was merged or asks for a retro, read the
