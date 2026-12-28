@@ -21,6 +21,7 @@ t3_npm_clis:
 
 # Cube's workers/ (go.mod).
 t3_go_version: "1.26.3"
+t3_gremlins_version: "0.10.0"
 
 t3_repo_url: "https://github.com/AndreRimes/Cube.git"
 t3_repo_dir: "{{ t3_home }}/repos/Cube"

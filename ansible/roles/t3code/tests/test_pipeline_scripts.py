@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 FILES = Path(__file__).resolve().parents[1] / "files"
-TOOLS = ("pnpm", "go", "gremlins", "t3-sonar")
+TOOLS = ("pnpm", "go", "t3-sonar")
 
 
 class PipelineScripts(unittest.TestCase):
@@ -32,7 +32,7 @@ class PipelineScripts(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", self.repo], check=True)
         for path in ("cube", "workers", ".pipeline/evidence"):
             (self.repo / path).mkdir(parents=True)
-        (self.repo / "cube/package.json").write_text('{"scripts": {"test:mutation": "x"}}')
+        (self.repo / "cube/package.json").write_text("{}")
         (self.repo / "workers/go.mod").write_text("module x\n")
         (self.repo / ".git/info/exclude").write_text(".pipeline/\n")
         self.git("add", ".")
@@ -73,9 +73,8 @@ class PipelineScripts(unittest.TestCase):
         result = self.run_script("t3-check", "--push", "origin/main")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.calls.read_text()
-        self.assertIn("pnpm test:mutation", calls)
-        self.assertIn("gremlins unleash", calls)
         self.assertIn("t3-sonar check origin/main --lcov", calls)
+        self.assertIn("t3-sonar mutation origin/main", calls)
 
     def test_push_check_skips_the_gates_after_a_failure(self):
         self.stub("go", 1, when="test")
@@ -83,18 +82,16 @@ class PipelineScripts(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("t3-sonar", self.calls.read_text())
 
-    def test_push_check_fails_when_sonar_fails(self):
-        self.stub("t3-sonar", 1)
-        result = self.run_script("t3-check", "--push", "origin/main")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("FAIL  sonar", result.stdout)
-
-    def test_gremlins_without_eligible_files_passes_and_other_codes_fail(self):
-        for code, expected in ((20, 0), (10, 1)):
-            with self.subTest(code=code):
-                self.stub("gremlins", code)
+    def test_push_check_fails_when_either_gate_fails_and_still_runs_the_other(self):
+        for gate, label in (("check", "sonar"), ("mutation", "mutation")):
+            with self.subTest(gate=gate):
+                self.calls.unlink(missing_ok=True)
+                self.stub("t3-sonar", 1, when=gate)
                 result = self.run_script("t3-check", "--push", "origin/main")
-                self.assertEqual(result.returncode, expected, result.stdout)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"FAIL  {label}", result.stdout)
+                self.assertIn("t3-sonar check", self.calls.read_text())
+                self.assertIn("t3-sonar mutation", self.calls.read_text())
 
     def test_push_check_refuses_uncommitted_changes(self):
         (self.repo / "cube/new.ts").write_text("x")

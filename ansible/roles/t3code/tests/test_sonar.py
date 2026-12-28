@@ -1,4 +1,4 @@
-"""Offline regression checks for the Cube PR gate and Git pre-push hook."""
+"""Offline regression checks for the Cube PR gates and Git pre-push hook."""
 
 import argparse
 from contextlib import chdir, redirect_stdout
@@ -25,6 +25,10 @@ class CubeGate(unittest.TestCase):
         sonar.git("add", ".")
         self.commit("stale local main")
         sonar.git("switch", "-qc", "agent/test")
+        for folder in ("cube", "workers"):
+            Path(folder).mkdir()
+        Path(sonar.STRYKER).write_text("export default {}\n")
+        sonar.git("add", ".")
         self.commit("base")
         sonar.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.target = sonar.git("rev-parse", "HEAD")
@@ -35,6 +39,8 @@ class CubeGate(unittest.TestCase):
         self.warnings = []
         self.scans = []
         self.task_override = {}
+        self.mutation_runs = []
+        self.mutation_codes = {"pnpm": 0, "gremlins": 0}
         self.enterContext(patch.object(sonar, "api", self.api))
         self.enterContext(patch.object(sonar, "token", return_value="test"))
         self.real_run = subprocess.run
@@ -45,6 +51,9 @@ class CubeGate(unittest.TestCase):
                   "commit", "--allow-empty", "-qm", message)
 
     def run_scanner(self, cmd, **kwargs):
+        if cmd[0] in self.mutation_codes:
+            self.mutation_runs.append((cmd, kwargs["cwd"].name, kwargs["env"]["MUTATION_BASE"]))
+            return subprocess.CompletedProcess(cmd, self.mutation_codes[cmd[0]])
         if cmd[0] != "sonar-scanner":
             return self.real_run(cmd, **kwargs)
         folder = kwargs["cwd"]
@@ -91,6 +100,9 @@ class CubeGate(unittest.TestCase):
     def check(self, lcov=None, go_cover=None):
         return sonar.check(argparse.Namespace(base="origin/main", lcov=lcov, go_cover=go_cover))
 
+    def mutation(self):
+        return sonar.mutation(argparse.Namespace(base="origin/main"))
+
     def push_allowed(self, branch="agent/test"):
         commit = sonar.git("rev-parse", "HEAD")
         line = f"HEAD {commit} refs/heads/{branch} {'0' * 40}\n"
@@ -106,6 +118,10 @@ class CubeGate(unittest.TestCase):
         self.assertEqual(len(self.scans), 1)
         self.assertEqual(self.scans[0]["javascript.lcov.reportPaths"], str(lcov.resolve()))
         self.assertEqual(self.scans[0]["go.coverage.reportPaths"], str(go.resolve()))
+        self.assertFalse(self.push_allowed())
+        lcov.unlink()
+        go.unlink()
+        self.assertEqual(self.mutation(), 0)
         self.assertTrue(self.push_allowed())
         self.assertFalse(self.push_allowed("agent/other"))
         self.commit("adjustment")
@@ -173,3 +189,40 @@ class CubeGate(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 self.check()
         self.assertFalse(self.push_allowed())
+
+    def test_mutation_runs_both_tools_on_the_merge_base(self):
+        self.assertEqual(self.mutation(), 0)
+        self.assertEqual([(cmd[0], cwd, base) for cmd, cwd, base in self.mutation_runs],
+                         [("pnpm", "cube", self.target), ("gremlins", "workers", self.target)])
+        self.assertIn(self.target, self.mutation_runs[1][0])
+
+    def test_surviving_mutants_revoke_previous_pass(self):
+        for tool, code in (("pnpm", 1), ("gremlins", 10)):
+            with self.subTest(tool=tool):
+                self.assertEqual(self.check(), 0)
+                self.assertEqual(self.mutation(), 0)
+                self.assertTrue(self.push_allowed())
+                with patch.dict(self.mutation_codes, {tool: code}):
+                    self.assertEqual(self.mutation(), 1)
+                self.assertFalse(self.push_allowed())
+
+    def test_no_eligible_go_file_passes(self):
+        self.mutation_codes["gremlins"] = sonar.GREMLINS_NO_ELIGIBLE_FILE
+        self.assertEqual(self.mutation(), 0)
+
+    def test_uncommitted_changes_or_changed_scope_rejected_before_running(self):
+        Path("cube/new.ts").touch()
+        with self.assertRaisesRegex(RuntimeError, "Commit every change"):
+            self.mutation()
+        Path("cube/new.ts").unlink()
+        Path(sonar.STRYKER).write_text("export default { thresholds: {} }\n")
+        sonar.git("add", ".")
+        self.commit("weaken threshold")
+        with self.assertRaisesRegex(RuntimeError, "configuration changed"):
+            self.mutation()
+        self.assertFalse(self.mutation_runs)
+
+    def test_base_without_mutation_gate_passes_without_running(self):
+        sonar.git("update-ref", "refs/remotes/origin/main", "main")
+        self.assertEqual(self.mutation(), 0)
+        self.assertFalse(self.mutation_runs)

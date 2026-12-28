@@ -1,15 +1,16 @@
 #!/bin/sh
 # Git runs this in the pushing worktree. Ignore branch deletion and non-pipeline refs.
 set -eu
-receipt=$(git rev-parse --git-path t3-sonar-pass)
+passed() {
+  receipt=$(git rev-parse --git-path "$1")
+  [ -s "$receipt" ] && read -r checked base_sha base_ref source_ref < "$receipt" &&
+    [ "$checked" = "$commit" ] && [ "$source_ref" = "$remote_ref" ] &&
+    [ "$(git rev-parse --verify "$base_ref")" = "$base_sha" ]
+}
 while read -r local_ref commit remote_ref remote_commit; do
   case "$remote_ref" in refs/heads/agent/*) ;; *) continue ;; esac
   [ "$local_ref" != "(delete)" ] || continue
-  if [ -s "$receipt" ] && read -r checked base_sha base_ref source_ref < "$receipt" &&
-     [ "$checked" = "$commit" ] && [ "$source_ref" = "$remote_ref" ] &&
-     [ "$(git rev-parse --verify "$base_ref")" = "$base_sha" ]; then
-    continue
-  fi
-  echo "Push blocked. Run git fetch origin and t3-sonar check origin/<PR-base> for this commit." >&2
+  passed t3-sonar-pass && passed t3-mutation-pass && continue
+  echo "Push blocked. Run git fetch origin, then t3-sonar check and t3-sonar mutation with origin/<PR-base> for this commit." >&2
   exit 1
 done
