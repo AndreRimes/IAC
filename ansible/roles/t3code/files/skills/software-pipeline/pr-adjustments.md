@@ -13,9 +13,10 @@ want changed after trying the preview.
    checks. Use that same Dev for the rest of the adjustments.
 5. If the changes can be seen in the app, run step 4 of the pipeline for the criteria they
    touch.
-6. Run one council round on `git diff <before>..HEAD` only, as in step 5 of the pipeline.
-   If it raises Critical or Required findings you agree with, do one more Dev pass; if
-   that is still not enough, stop and ask the user.
+6. Run one council round on `git diff <before>..HEAD` only, as in step 5 of the pipeline,
+   with the first reviewer alone. Use both when the adjustments touch auth, permissions,
+   persisted data or migrations. If it raises Critical or Required findings you agree with,
+   do one more Dev pass; if that is still not enough, stop and ask the user.
 7. Pass the check in [sonar.md](sonar.md) for Cube, or build, lint and tests elsewhere, then
    `git push`.
 8. Update the PR description with the new test results, screenshots and council round. Leave

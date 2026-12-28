@@ -54,23 +54,26 @@ needs the user's approval first.
 Use `orchestrator_capabilities` to resolve the models, then `delegate_task` to start
 delegates. They work in this thread's worktree; never give them a separate checkout.
 
-| Role | What it needs | First choice, then next | Access |
+| Role | First choice, then next | Reasoning effort | Access |
 | --- | --- | --- | --- |
-| Dev | the strongest coding model, high reasoning effort | GPT, Claude, Gemini | write |
-| Tester | a fast model that reads images and runs shell commands | Claude, Gemini, GPT | shell and browser; never edits code |
-| First reviewer | a flagship, high reasoning effort, from another provider than the Dev's | Claude, GPT, Gemini | read-only |
-| Second reviewer | a flagship, high reasoning effort, from another provider than the first reviewer's | GPT, Gemini, Claude | read-only |
+| Dev | GPT Astra, Claude Opus, Gemini's flagship | by task size | write |
+| Tester | Claude Sonnet, then a mid-size Gemini or GPT that reads images | medium | shell and browser; never edits code |
+| First reviewer | Claude Opus, GPT Sol, Gemini's flagship | high | read-only |
+| Second reviewer | GPT Sol, Gemini's flagship, Claude Opus | high | read-only |
 
 Choose when each delegate starts, from what `orchestrator_capabilities` lists:
 
-- Take the newest model of the first provider that fits the role. A model the user names, in
+- The table names model families, never versions. Search `orchestrator_capabilities` for the
+  family name (e.g. `astra`), because its short list leaves models out, and take the highest
+  version it returns. Never take a version from memory, from SPEC.md or from an older PR.
+- Take the first family in the role's order that is available. A model the user names, in
   the task or in this thread, always wins; if that one is unavailable, ask.
-- If a model is unavailable or out of quota, take the next provider without asking. A
+- If a family is unavailable or out of quota, take the next one without asking. A
   delegate that fails halfway is replaced the same way; its replacement gets the full brief
   and what is already done.
-- The first reviewer never shares the Dev's provider. The second may, with a different model
-  from the Dev's when there is one. If nobody fits as second reviewer, go on with the first
-  alone.
+- The first reviewer never shares the Dev's provider, and the second never shares the first's.
+  The second may share the Dev's, with a different model when there is one. If nobody fits
+  as second reviewer, go on with the first alone.
 - Stop and ask the user only when no model fits as Dev, Tester or first reviewer.
 - Record the exact model of each role in SPEC.md, and in the PR with any replacement and its
   reason.
@@ -86,15 +89,16 @@ part, one at a time, because they share the worktree. The Dev also fixes the fai
 checks, Tester problems and council findings of its part, so it keeps its context; a
 finding that crosses parts goes to the Dev of the last one. Start another Dev only when
 the current one is stuck (the same finding is still open after two of its passes), or for
-PR adjustments, which get one new Dev each time.
+PR adjustments, which get one new Dev each time. The Dev that replaces a stuck one always
+runs at high reasoning effort.
 
 ## Task size
 
-| Size | Plan approval | Devs | Reviewers | Max council rounds |
-| --- | --- | --- | --- | --- |
-| Fácil | not needed | 1 | the first | 1 |
-| Médio | required | 1 | both | 2 |
-| Difícil | required | 1, or one per part (2 to 4) | both | 2 |
+| Size | Plan approval | Devs | Dev effort | Reviewers | Max council rounds |
+| --- | --- | --- | --- | --- | --- |
+| Fácil | not needed | 1 | medium | the first | 1 |
+| Médio | required | 1 | high | both | 2 |
+| Difícil | required | 1, or one per part (2 to 4) | high | both | 2 |
 
 Any change to auth, permissions, persisted data or migrations is Difícil. If the work
 turns out bigger than its size says, propose the new size to the user; do not change it
